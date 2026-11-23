@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
 import { useOnReturn } from '@/lib/useOnReturn'
+import { DEFAULT_COIN_RATES, loadCoinRates } from '@/lib/coins'
 import {
   DEFAULT_PAYMENT_SETTINGS,
   loadPaymentSettings,
@@ -16,9 +17,6 @@ import {
   type PaymentSettings,
 } from '@/lib/payments'
 
-const COINS_PER_1000_FCFA = 800
-const MIN_FCFA = 100
-
 type Profile = { id: string; balance: number | null; coins_balance: number | null }
 
 export default function BuyCoinsPage() {
@@ -28,6 +26,9 @@ export default function BuyCoinsPage() {
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [settings, setSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
+  const [rates, setRates] = useState(DEFAULT_COIN_RATES)
+  const COINS_PER_1000_FCFA = rates.coinsPer1000
+  const MIN_FCFA = rates.minBuyFcfa
   const [selectedFCFA, setSelectedFCFA] = useState(1000)
   const [customAmount, setCustomAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('balance')
@@ -51,6 +52,7 @@ export default function BuyCoinsPage() {
       if (!session) return router.replace('/login')
       await refreshProfile()
       setSettings(await loadPaymentSettings(supabase))
+      setRates(await loadCoinRates(supabase))
       setLoading(false)
     })()
   }, [supabase, router, refreshProfile])
@@ -65,7 +67,7 @@ export default function BuyCoinsPage() {
 
   const buyWithBalance = async () => {
     if (balance < finalAmount) return alert('Solde FCFA insuffisant. Recharge-le avec LeekPay ou SoleasPay.')
-    // Conversion faite côté serveur (800 jetons pour 1000 FCFA)
+    // Conversion faite côté serveur, au taux défini dans la base (voir get_coin_rates)
     const { data, error } = await supabase.rpc('buy_coins_with_balance', { p_fcfa: finalAmount })
     if (error || !data?.success) return alert(data?.error || "Erreur lors de l'achat.")
     alert(`Achat réussi ! +${data.coins} jetons`)

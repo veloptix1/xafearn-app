@@ -6,13 +6,15 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
 import Toast from '@/components/Toast'
-
-const RATE = 0.6 // 1 jeton = 0,60 FCFA : même taux que la base de données (fonction request_coin_withdrawal)
+import { DEFAULT_COIN_RATES, loadCoinRates } from '@/lib/coins'
 
 export default function WithdrawCoinsPage() {
   const supabase = createClient()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [rates, setRates] = useState(DEFAULT_COIN_RATES)
+  const RATE = rates.fcfaPerCoin // lu dans la base : l'affichage et le calcul serveur sont toujours identiques
+  const MIN_COINS = Math.ceil(rates.minWithdrawFcfa / rates.fcfaPerCoin)
   const [profile, setProfile] = useState<any>(null)
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('wave')
@@ -27,6 +29,7 @@ export default function WithdrawCoinsPage() {
 
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single()
       setProfile(data)
+      setRates(await loadCoinRates(supabase))
       setLoading(false)
     }
     load()
@@ -43,8 +46,8 @@ export default function WithdrawCoinsPage() {
     // 🛡️ VALIDATION CÔTÉ CLIENT
     const coins = parseInt(amount)
     
-    if (!coins || isNaN(coins) || coins < 100) {
-      return showToast('Minimum 100 jetons pour retirer.', 'error')
+    if (!coins || isNaN(coins) || coins < MIN_COINS) {
+      return showToast(`Minimum ${rates.minWithdrawFcfa} FCFA (soit ${MIN_COINS} jetons).`, 'error')
     }
 
     if (coins > (profile.coins_balance || 0)) {
@@ -118,7 +121,7 @@ export default function WithdrawCoinsPage() {
           <div className="relative z-10">
             <h2 className="font-black text-xl mb-1">Convertis tes jetons</h2>
             <p className="text-amber-100 text-xs leading-relaxed">Échange tes jetons contre des FCFA envoyés directement sur Wave, Orange Money ou MTN.</p>
-            <p className="mt-3 text-xs font-bold bg-white/20 px-3 py-1.5 rounded-lg inline-block">Taux actuel : 1 jeton = {String(RATE).replace(".", ",")} FCFA</p>
+            <p className="mt-3 text-xs font-bold bg-white/20 px-3 py-1.5 rounded-lg inline-block">Taux actuel : 100 jetons = {Math.round(RATE * 100)} FCFA · minimum {MIN_COINS} jetons</p>
           </div>
         </div>
 
@@ -127,11 +130,11 @@ export default function WithdrawCoinsPage() {
             <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nombre de jetons à convertir</label>
             <input 
               type="number" 
-              min="100"
+              min={MIN_COINS}
               step="1"
               value={amount} 
               onChange={e => setAmount(e.target.value)}
-              placeholder="Ex: 500"
+              placeholder={`Ex: ${MIN_COINS}`}
               className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-lg font-black text-slate-900 focus:border-sky-400 outline-none"
             />
             {coins > 0 && (
