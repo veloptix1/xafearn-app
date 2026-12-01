@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Share } from '@capacitor/share'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
@@ -22,7 +23,7 @@ const PAYS = [
   { code: 'GN', nom: 'Guinée', operateurs: ['Orange', 'MTN'] },
 ]
 
-type Profile = { id: string; full_name: string | null; referral_code: string | null }
+type Profile = { id: string; full_name: string | null; referral_code: string | null; is_premium: boolean | null }
 type Conditions = {
   available_earnings: number
   min_withdrawal: number
@@ -90,7 +91,7 @@ export default function BonusPage() {
     const uid = session.user.id
 
     const [profRes, condRes, invitesRes, pendingRes, settingsRes] = await Promise.all([
-      supabase.from('profiles').select('id, full_name, referral_code').eq('id', uid).single(),
+      supabase.from('profiles').select('id, full_name, referral_code, is_premium').eq('id', uid).single(),
       supabase.rpc('check_bonus_conditions', { p_user_id: uid }),
       supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('referred_by', uid),
       supabase.from('bonus_earnings').select('amount').eq('referrer_id', uid).eq('status', 'pending'),
@@ -209,6 +210,20 @@ export default function BonusPage() {
       <div className="min-h-dvh flex items-center justify-center bg-slate-50">
         <div className="w-8 h-8 border-4 border-emerald-200 border-t-emerald-500 rounded-full animate-spin" />
       </div>
+    )
+
+  // Le bonus parrainage gratuit est réservé aux membres Premium
+  if (profile && !profile.is_premium)
+    return (
+      <main className="min-h-dvh bg-slate-50">
+        <PageHeader title="Bonus parrainage" backHref="/dashboard" />
+        <div className="max-w-sm mx-auto text-center px-6 pt-16">
+          <div className="w-20 h-20 mx-auto bg-amber-100 rounded-3xl flex items-center justify-center text-4xl mb-5">🔒</div>
+          <h2 className="text-2xl font-black text-slate-900 mb-2">Réservé aux membres Premium</h2>
+          <p className="text-sm text-slate-500 mb-6">Le bonus parrainage gratuit est réservé aux comptes Premium. Active ton compte pour gagner de l&apos;argent à chaque filleul.</p>
+          <Link href="/dashboard/activation" className="block w-full py-4 bg-slate-900 text-white font-bold rounded-xl">Devenir Premium</Link>
+        </div>
+      </main>
     )
 
   const conditionRow = (ok: boolean, title: string, sub?: string) => (

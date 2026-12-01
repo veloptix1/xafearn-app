@@ -35,6 +35,7 @@ export default function ProfilClient({ profile: initialProfile }: { profile: any
     { icon: 'wallet', label: 'Mes transactions', href: '/dashboard/profil/transactions', color: 'text-emerald-600', bg: 'bg-emerald-50' },
     { icon: 'shield', label: 'Sécurité & Confidentialité', href: '/dashboard/profil/securite', color: 'text-amber-600', bg: 'bg-amber-50' },
     { icon: 'help', label: 'Aide & Support', href: '/dashboard/profil/support', color: 'text-slate-700', bg: 'bg-slate-100' },
+    { icon: 'help', label: 'Mes demandes (tickets)', href: '/dashboard/support', color: 'text-slate-700', bg: 'bg-slate-100' },
   ]
 
   const getIcon = (name: string) => {

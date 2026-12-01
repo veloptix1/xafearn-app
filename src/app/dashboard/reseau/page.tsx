@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import ReportButton from '@/components/ReportButton'
 import { SITE_URL } from '@/lib/config'
 
 const TIPS = [
@@ -459,6 +460,7 @@ export default function ReseauPage() {
                       <button onClick={() => handleShare(post)} className="flex items-center gap-1.5 text-slate-500 active:text-purple-500 transition">
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
                       </button>
+                      {post.user_id !== profile?.id && <ReportButton type="post" targetId={post.id} />}
                     </div>
                     
                     <button onClick={() => { setActivePost(post); setCoinAmount(10); }} className="flex items-center gap-1.5 bg-amber-50 text-amber-600 px-3 py-1.5 rounded-full font-bold text-xs active:bg-amber-100 border border-amber-200 transition">

@@ -7,6 +7,8 @@ import NetworkStatus from '@/components/NetworkStatus'
 import PushNotificationSetup from '@/components/PushNotificationSetup'
 import DeepLinkHandler from '@/components/DeepLinkHandler'
 import AlertToastHost from '@/components/AlertToastHost'
+import UserNotices from '@/components/UserNotices'
+import ErrorReporter from '@/components/ErrorReporter'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -47,6 +49,8 @@ export default function RootLayout({
         <PushNotificationSetup />
         <DeepLinkHandler />
         <AlertToastHost />
+        <UserNotices />
+        <ErrorReporter />
         {children}
         <BottomNav />
       </body>
