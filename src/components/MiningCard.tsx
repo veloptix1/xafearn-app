@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Status = {
+export type MiningStatus = {
   enabled: boolean
   paused: boolean
   status: 'idle' | 'mining' | 'ready'
@@ -11,9 +11,13 @@ type Status = {
   subtitle: string
   showTimer: boolean
   premiumLocked: boolean
-  elapsed: number      // secondes écoulées au moment du chargement
-  duration: number     // durée totale (secondes)
-  rate: number         // jetons par seconde (jamais affiché tel quel)
+  elapsed: number        // secondes écoulées au moment du chargement
+  duration: number       // durée totale (secondes)
+  mined: number          // jetons minés au moment du chargement
+  rate: number           // jetons par seconde (boost des machines inclus) — jamais affiché tel quel
+  boost: number          // multiplicateur actuel
+  nextChange: number     // secondes avant le prochain changement de vitesse (fin d'une machine…)
+  machines: { id: string; name: string; art: string; multiplier: number; ends_in_seconds: number }[]
 }
 
 function pad(n: number) { return n.toString().padStart(2, '0') }
@@ -22,41 +26,54 @@ function formatRemaining(sec: number) {
   return `${pad(Math.floor(t / 3600))}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`
 }
 
-export default function MiningCard() {
-  const supabase = createClient()
-  const [st, setSt] = useState<Status | null>(null)
+export function parseStatus(d: any): MiningStatus | null {
+  if (!d || d.success === false || d.enabled === false) return null
+  return {
+    enabled: true,
+    paused: !!d.paused,
+    status: d.status,
+    title: d.title || 'Minage',
+    subtitle: d.subtitle || '',
+    showTimer: d.show_timer !== false,
+    premiumLocked: !!d.premium_locked,
+    elapsed: Number(d.elapsed_seconds || 0),
+    duration: Number(d.duration_seconds || 1),
+    mined: Number(d.mined || 0),
+    rate: Number(d.rate_per_second || 0),
+    boost: Number(d.boost || 1),
+    nextChange: Number(d.next_change_seconds ?? 1e9),
+    machines: Array.isArray(d.machines) ? d.machines : [],
+  }
+}
+
+/** Charge l'état du minage et le tient à jour (resynchronisation serveur + tic-tac local). */
+export function useMining() {
+  const [supabase] = useState(() => createClient())
+  const [st, setSt] = useState<MiningStatus | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [fetchedAt, setFetchedAt] = useState(Date.now())
   const [now, setNow] = useState(Date.now())
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
-
-  const apply = useCallback((d: any) => {
-    if (!d || d.success === false) return
-    if (d.enabled === false) { setSt(null); return }
-    setSt({
-      enabled: true,
-      paused: !!d.paused,
-      status: d.status,
-      title: d.title || 'Minage',
-      subtitle: d.subtitle || '',
-      showTimer: d.show_timer !== false,
-      premiumLocked: !!d.premium_locked,
-      elapsed: Number(d.elapsed_seconds || 0),
-      duration: Number(d.duration_seconds || 1),
-      rate: Number(d.rate_per_second || 0),
-    })
-    setFetchedAt(Date.now())
-    setNow(Date.now())
-  }, [])
 
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.rpc('get_mining_status')
-    if (!error) apply(data)
-  }, [supabase, apply])
+    if (!error) {
+      setSt(parseStatus(data))
+      setFetchedAt(Date.now())
+      setNow(Date.now())
+    }
+    setLoaded(true)
+  }, [supabase])
 
   useEffect(() => { refresh() }, [refresh])
 
-  // Resynchronise avec le serveur (pause/reprise de l'admin) toutes les 60 s et au retour sur l'app
+  // Les autres écrans (location d'une machine…) peuvent demander une mise à jour immédiate
+  useEffect(() => {
+    const h = () => { void refresh() }
+    window.addEventListener('xafearn:mining-refresh', h)
+    return () => window.removeEventListener('xafearn:mining-refresh', h)
+  }, [refresh])
+
+  // Resynchronise toutes les 60 s et au retour sur l'app (pause/reprise de l'admin, fin d'une machine…)
   useEffect(() => {
     const id = setInterval(refresh, 60000)
     const onVis = () => { if (document.visibilityState === 'visible') refresh() }
@@ -64,21 +81,52 @@ export default function MiningCard() {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [refresh])
 
-  // Tic-tac chaque seconde, sauf en pause ou si rien ne tourne
   const running = !!st && st.status === 'mining' && !st.paused
+
+  // Tic-tac chaque seconde
   useEffect(() => {
     if (!running) return
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [running])
 
-  if (!st) return null
+  // Resynchronise exactement quand la vitesse doit changer (fin d'une machine) ou quand le minage se termine
+  useEffect(() => {
+    if (!running || !st) return
+    const wait = Math.min(st.nextChange, st.duration - st.elapsed)
+    if (!isFinite(wait) || wait > 86400) return
+    const id = setTimeout(refresh, Math.max(1000, wait * 1000 + 800))
+    return () => clearTimeout(id)
+  }, [running, st, refresh])
 
-  const live = st.status === 'mining' && !st.paused ? (now - fetchedAt) / 1000 : 0
-  const elapsed = Math.min(st.elapsed + live, st.duration)
-  const finished = st.status === 'ready' || (st.status === 'mining' && elapsed >= st.duration)
-  const status = finished ? 'ready' : st.status
-  const mined = (status === 'idle' ? 0 : elapsed * st.rate).toFixed(5)
+  const live = running ? (now - fetchedAt) / 1000 : 0
+  const elapsed = st ? Math.min(st.elapsed + live, st.duration) : 0
+  const finished = !!st && (st.status === 'ready' || (st.status === 'mining' && elapsed >= st.duration))
+  const status: MiningStatus['status'] = st ? (finished ? 'ready' : st.status) : 'idle'
+  const mined = st ? (status === 'idle' ? 0 : st.mined + (running && !finished ? st.rate * live : 0)) : 0
+
+  return { st, loaded, refresh, status, elapsed, mined, running, supabase }
+}
+
+export default function MiningCard() {
+  const { st, loaded, refresh, status, elapsed, mined, running, supabase } = useMining()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  if (!loaded) {
+    return (
+      <div className="bg-slate-900 rounded-2xl p-5 flex items-center justify-center h-40">
+        <div className="w-6 h-6 border-4 border-white/20 border-t-amber-300 rounded-full animate-spin"></div>
+      </div>
+    )
+  }
+  if (!st) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 text-center text-sm text-slate-500">
+        Le minage est indisponible pour le moment.
+      </div>
+    )
+  }
 
   async function start() {
     if (busy) return
@@ -86,8 +134,8 @@ export default function MiningCard() {
     try {
       const { data, error } = await supabase.rpc('start_mining')
       if (error) throw error
-      if (!data?.success) { setMessage({ type: 'err', text: data?.error || 'Impossible de lancer le minage.' }); await refresh(); return }
-      apply(data)
+      if (!data?.success) setMessage({ type: 'err', text: data?.error || 'Impossible de lancer le minage.' })
+      await refresh()
     } catch (e: any) {
       setMessage({ type: 'err', text: e?.message || 'Erreur réseau, réessaie.' })
     } finally { setBusy(false) }
@@ -99,8 +147,8 @@ export default function MiningCard() {
     try {
       const { data, error } = await supabase.rpc('claim_mining')
       if (error) throw error
-      if (!data?.success) { setMessage({ type: 'err', text: data?.error || 'Impossible de récupérer les jetons.' }); await refresh(); return }
-      setMessage({ type: 'ok', text: `+${data.reward} jetons ajoutés à ton solde !` })
+      if (!data?.success) setMessage({ type: 'err', text: data?.error || 'Impossible de récupérer les jetons.' })
+      else setMessage({ type: 'ok', text: `+${data.reward} jetons ajoutés à ton solde !` })
       await refresh()
     } catch (e: any) {
       setMessage({ type: 'err', text: e?.message || 'Erreur réseau, réessaie.' })
@@ -132,15 +180,21 @@ export default function MiningCard() {
           <span className={`text-[10px] font-bold px-2 py-1 rounded-full border whitespace-nowrap ${badge.c}`}>{badge.t}</span>
         </div>
 
-        <div className="flex items-baseline justify-between mb-4">
+        <div className="flex items-baseline justify-between mb-2">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-black tabular-nums">{mined}</span>
+            <span className="text-3xl font-black tabular-nums">{mined.toFixed(5)}</span>
             <span className="text-sm font-bold text-slate-400">jetons</span>
           </div>
           {status === 'mining' && st.showTimer && (
             <span className="text-sm font-mono font-bold text-amber-300 tabular-nums">{formatRemaining(st.duration - elapsed)}</span>
           )}
         </div>
+
+        {st.boost > 1 && status !== 'idle' && (
+          <div className="mb-3 inline-flex items-center gap-1.5 text-[11px] font-black text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-full px-2.5 py-1">
+            ⚡ Boost ×{Number(st.boost.toFixed(2))} actif
+          </div>
+        )}
 
         {st.paused && (
           <p className="mb-3 text-xs text-slate-300 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-center">Le minage est temporairement en pause. Ton compteur reprendra automatiquement.</p>

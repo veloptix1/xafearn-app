@@ -158,7 +158,6 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public
-set app.ledger_reason = 'minage'
 as $$
 declare
   uid uuid := auth.uid();
@@ -167,6 +166,13 @@ declare
   s   record;
   v_new integer;
 begin
+  -- Étiquette l'origine du gain dans le grand livre (sans bloquer si la base refuse)
+  begin
+    perform set_config('app.ledger_reason', 'minage', true);
+  exception when others then
+    null;
+  end;
+
   if uid is null then
     return jsonb_build_object('success', false, 'error', 'Non connecté');
   end if;
@@ -334,3 +340,11 @@ grant execute on function public.admin_save_mining(boolean, integer, numeric, bo
 grant execute on function public.admin_set_mining_paused(boolean) to authenticated;
 grant execute on function public.admin_reset_mining()  to authenticated;
 -- (les 4 fonctions admin_* refusent tout utilisateur non admin via control_assert_admin)
+
+-- Étiquetage permanent facultatif (ignoré silencieusement si la base n'autorise pas ce réglage)
+do $$
+begin
+  execute 'alter function public.claim_mining() set app.ledger_reason = ''minage''';
+exception when others then
+  raise notice 'Étiquette ledger non appliquée (sans gravité) : %', sqlerrm;
+end $$;

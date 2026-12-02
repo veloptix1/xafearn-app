@@ -17,6 +17,14 @@ import { PUSH_TOKEN_KEY } from '@/lib/push'
 export default function PushNotificationSetup() {
   const router = useRouter()
   const [supabase] = useState(() => createClient())
+  const [banner, setBanner] = useState<{ title: string; body: string; url?: string } | null>(null)
+
+  // Le bandeau disparaît tout seul après 5 secondes
+  useEffect(() => {
+    if (!banner) return
+    const id = setTimeout(() => setBanner(null), 5000)
+    return () => clearTimeout(id)
+  }, [banner])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
@@ -62,8 +70,9 @@ export default function PushNotificationSetup() {
       await add(PushNotifications.addListener('registrationError', (e) => console.warn('Push: erreur', e)))
       await add(
         PushNotifications.addListener('pushNotificationReceived', (n) => {
-          // App ouverte : Android n'affiche pas de notification système, on montre un bandeau
-          window.alert(`🔔 ${n.title ?? ''}${n.body ? '\n' + n.body : ''}`.trim())
+          // App ouverte : Android n'affiche pas de notification système, on montre un bandeau non bloquant
+          const url = n.data?.url
+          setBanner({ title: n.title ?? 'XAFEARN', body: n.body ?? '', url: typeof url === 'string' ? url : undefined })
         })
       )
       await add(
@@ -95,5 +104,18 @@ export default function PushNotificationSetup() {
     }
   }, [supabase, router])
 
-  return null
+  if (!banner) return null
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (banner.url && banner.url.startsWith('/')) router.push(banner.url)
+        setBanner(null)
+      }}
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[500] w-[calc(100%-1.5rem)] max-w-sm text-left bg-slate-900 text-white rounded-2xl shadow-2xl px-4 py-3 border border-white/10 animate-in slide-in-from-top-4 fade-in duration-300"
+    >
+      <p className="text-sm font-black leading-tight">🔔 {banner.title}</p>
+      {banner.body && <p className="text-xs text-slate-300 mt-0.5 leading-snug">{banner.body}</p>}
+    </button>
+  )
 }

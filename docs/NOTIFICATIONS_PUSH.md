@@ -50,3 +50,25 @@ contient une ligne pour ton compte (sinon : permission refusée ou `google-servi
 - La route `/api/send-push` n'est plus publique : elle exige maintenant `WEBHOOK_SECRET`.
 - Comme chaque ligne de `notifications` devient une notification, vérifie dans Supabase (policies de la table) que les utilisateurs ne peuvent pas
   écrire des notifications pour **n'importe quel autre** compte.
+
+---
+
+## Option B — envoyer les push directement depuis Supabase (sans le site)
+
+Si la route `/api/push/notification` du site ne fonctionne pas, la fonction `supabase/functions/push-notification` fait le même travail
+(Supabase → Firebase → téléphone) sans dépendre de Vercel.
+
+1. Installer la CLI Supabase, puis dans le dépôt : `supabase functions deploy push-notification --no-verify-jwt`
+2. Supabase → Edge Functions → Secrets : `FIREBASE_SERVICE_ACCOUNT` (contenu du JSON Firebase) et `WEBHOOK_SECRET`.
+3. Supabase → Database → Webhooks : table `notifications`, événement INSERT, méthode POST,
+   URL `https://<ref-du-projet>.supabase.co/functions/v1/push-notification`, en-tête `Authorization: Bearer <WEBHOOK_SECRET>`.
+4. **Supprimer l'autre webhook** sur `notifications` (celui qui pointe vers le site) pour ne pas recevoir chaque notification en double.
+
+## Ce qui crée une notification (donc un push)
+Exécuter `supabase/15_machines_minage.sql` et `supabase/16_notifications_app.sql` : minage terminé, récolte automatique, machine louée / expirée,
+retrait payé ou rejeté, preuve validée ou rejetée, campagne validée ou rejetée, nouvel abonné, bonus de parrainage, Premium activé.
+Les minages terminés et machines expirées sont détectés chaque minute par une tâche pg_cron (extension à activer dans Supabase → Database → Extensions).
+
+## Tester
+Dans l'app : Notifications → carte « Notifications push » → **Tester**. Le message dit combien de téléphones sont enregistrés.
+0 téléphone = permission refusée, ou APK construit sans `google-services.json`.

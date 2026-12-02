@@ -12,6 +12,8 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([])
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [marking, setMarking] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [testInfo, setTestInfo] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -24,6 +26,25 @@ export default function NotificationsPage() {
     }
     load()
   }, [router, supabase])
+
+  const sendTest = async () => {
+    if (testing) return
+    setTesting(true); setTestInfo(null)
+    const { data, error } = await supabase.rpc('send_test_notification')
+    setTesting(false)
+    if (error || !data?.success) {
+      setTestInfo({ ok: false, text: error?.message || data?.error || 'Test impossible.' })
+      return
+    }
+    setTestInfo(data.devices > 0
+      ? { ok: true, text: `Test envoyé ! ${data.devices} téléphone(s) enregistré(s). Ferme l'app : la notification doit arriver en quelques secondes.` }
+      : { ok: false, text: 'La notification est dans ta liste, mais aucun téléphone n\'est enregistré pour recevoir les push. Autorise les notifications pour XAFEARN dans les réglages du téléphone, puis reconnecte-toi. (Si le problème persiste : Firebase n\'est pas encore configuré dans l\'APK.)' })
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      const { data: list } = await supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
+      setNotifications(list || [])
+    }
+  }
 
   const markAsRead = async (id: string, link: string | null) => {
     await supabase.from('notifications').update({ is_read: true }).eq('id', id)
@@ -98,6 +119,21 @@ export default function NotificationsPage() {
             <button onClick={markAllAsRead} disabled={marking} className="text-xs font-bold text-sky-600 disabled:opacity-50">
               {marking ? '...' : 'Tout lire'}
             </button>
+          )}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900">Notifications push</p>
+              <p className="text-[11px] text-slate-500">Vérifie que ton téléphone les reçoit.</p>
+            </div>
+            <button onClick={sendTest} disabled={testing} className="shrink-0 px-3 py-2 bg-slate-900 text-white text-xs font-bold rounded-lg active:scale-95 transition disabled:opacity-50">
+              {testing ? '...' : 'Tester'}
+            </button>
+          </div>
+          {testInfo && (
+            <p className={`mt-3 text-[11px] leading-relaxed rounded-lg px-3 py-2 border ${testInfo.ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>{testInfo.text}</p>
           )}
         </div>
 

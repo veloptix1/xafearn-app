@@ -4,9 +4,25 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import MachineArt, { MACHINE_ARTS } from '@/components/MachineArt'
+import { machineAdvantages } from '@/components/MiningMachines'
 
 const input = 'w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500'
 const label = 'block text-xs font-bold text-slate-600 uppercase mb-1'
+
+function Toggle({ value, onChange, text, hint }: { value: boolean; onChange: (v: boolean) => void; text: string; hint?: string }) {
+  return (
+    <button type="button" onClick={() => onChange(!value)} className="w-full flex items-center justify-between gap-3 text-left">
+      <span>
+        <span className="block text-sm font-bold text-slate-900">{text}</span>
+        {hint && <span className="block text-[11px] text-slate-500">{hint}</span>}
+      </span>
+      <span className={`shrink-0 w-12 h-7 rounded-full p-1 transition ${value ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+        <span className={`block w-5 h-5 bg-white rounded-full shadow transition ${value ? 'translate-x-5' : ''}`}></span>
+      </span>
+    </button>
+  )
+}
 
 export default function AdminMinagePage() {
   const supabase = createClient()
@@ -24,7 +40,9 @@ export default function AdminMinagePage() {
   const [showTimer, setShowTimer] = useState(true)
   const [title, setTitle] = useState('Minage')
   const [subtitle, setSubtitle] = useState('')
-  const [stats, setStats] = useState({ mining: 0, ready: 0, coins_paid: 0, miners: 0 })
+  const [stats, setStats] = useState<any>({ mining: 0, ready: 0, coins_paid: 0, miners: 0, rentals_active: 0, coins_spent_on_machines: 0 })
+  const [machines, setMachines] = useState<any[]>([])
+  const [editing, setEditing] = useState<string | null>(null)
 
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2500) }
 
@@ -37,6 +55,8 @@ export default function AdminMinagePage() {
     setPremiumOnly(c.premium_only); setShowTimer(c.show_timer)
     setTitle(c.title); setSubtitle(c.subtitle || '')
     setStats(data.stats)
+    const { data: ms } = await supabase.rpc('admin_list_machines')
+    setMachines(Array.isArray(ms) ? ms : [])
   }, [supabase])
 
   useEffect(() => {
@@ -64,6 +84,43 @@ export default function AdminMinagePage() {
     load()
   }
 
+  function updateMachine(id: string, patch: any) {
+    setMachines(list => list.map(m => (m.id === id ? { ...m, ...patch } : m)))
+  }
+
+  async function saveMachine(m: any) {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('admin_save_machine', {
+      p_id: m.id?.startsWith('new-') ? null : m.id,
+      p_art: m.art, p_name: m.name, p_description: m.description || '',
+      p_price: parseInt(String(m.price_coins ?? 0), 10), p_hours: parseFloat(String(m.duration_hours ?? 0)),
+      p_multiplier: parseFloat(String(m.multiplier ?? 1)), p_bonus: parseInt(String(m.bonus_coins ?? 0), 10),
+      p_auto_claim: !!m.auto_claim, p_enabled: !!m.enabled, p_sort: parseInt(String(m.sort_order ?? 0), 10),
+    })
+    setBusy(false)
+    if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
+    showMsg('Machine sauvegardée !')
+    setEditing(null)
+    load()
+  }
+
+  function addMachine() {
+    const id = 'new-' + Date.now()
+    setMachines(list => [...list, {
+      id, art: 'rig', name: 'Nouvelle machine', description: '', price_coins: 50, duration_hours: 24,
+      multiplier: 2, bonus_coins: 0, auto_claim: false, enabled: true, sort_order: list.length + 1,
+    }])
+    setEditing(id)
+  }
+
+  // Gain maximum estimé d'une machine (pour vérifier qu'elle ne rapporte pas plus qu'elle ne coûte)
+  function estimate(m: any) {
+    const base = parseFloat(reward || '0'), sh = parseFloat(hours || '24') || 24, mh = parseFloat(String(m.duration_hours || 0))
+    const sessions = Math.max(1, Math.floor(mh / sh))
+    const boost = (parseFloat(String(m.multiplier || 1)) - 1) * base * (mh / sh)
+    return Math.round(boost + (parseInt(String(m.bonus_coins || 0), 10) || 0) * sessions)
+  }
+
   async function togglePause() {
     setBusy(true)
     const { data, error } = await supabase.rpc('admin_set_mining_paused', { p_paused: !paused })
@@ -86,18 +143,6 @@ export default function AdminMinagePage() {
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="w-8 h-8 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin"></div></div>
   if (!isAdmin) return null
 
-  const Toggle = ({ value, onChange, text, hint }: { value: boolean; onChange: (v: boolean) => void; text: string; hint?: string }) => (
-    <button type="button" onClick={() => onChange(!value)} className="w-full flex items-center justify-between gap-3 text-left">
-      <span>
-        <span className="block text-sm font-bold text-slate-900">{text}</span>
-        {hint && <span className="block text-[11px] text-slate-500">{hint}</span>}
-      </span>
-      <span className={`shrink-0 w-12 h-7 rounded-full p-1 transition ${value ? 'bg-emerald-500' : 'bg-slate-300'}`}>
-        <span className={`block w-5 h-5 bg-white rounded-full shadow transition ${value ? 'translate-x-5' : ''}`}></span>
-      </span>
-    </button>
-  )
-
   return (
     <main className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-white border-b border-slate-200 px-4 py-4 flex items-center gap-3">
@@ -116,6 +161,8 @@ export default function AdminMinagePage() {
             { l: 'À récupérer', v: stats.ready },
             { l: 'Mineurs au total', v: stats.miners },
             { l: 'Jetons distribués', v: Number(stats.coins_paid).toLocaleString('fr-FR') },
+            { l: 'Machines louées', v: stats.rentals_active },
+            { l: 'Jetons dépensés en machines', v: Number(stats.coins_spent_on_machines).toLocaleString('fr-FR') },
           ].map(s => (
             <div key={s.l} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
               <p className="text-2xl font-black text-slate-900">{s.v}</p>
@@ -168,6 +215,85 @@ export default function AdminMinagePage() {
           <button onClick={save} disabled={busy} className="w-full py-4 bg-slate-900 text-white font-bold rounded-xl shadow-md disabled:opacity-50 active:scale-95 transition">
             {busy ? 'Enregistrement...' : 'Sauvegarder les réglages'}
           </button>
+        </div>
+
+        {/* Machines */}
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="font-black text-slate-900">Machines à louer</p>
+            <button onClick={addMachine} className="text-xs font-bold text-sky-600 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg active:scale-95 transition">+ Nouvelle</button>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">Les modifications s'appliquent aux nouvelles locations. Les locations en cours gardent leurs conditions.</p>
+
+          {machines.map((m) => {
+            const est = estimate(m)
+            const price = parseInt(String(m.price_coins || 0), 10)
+            const open = editing === m.id
+            return (
+              <div key={m.id} className={`border rounded-2xl overflow-hidden ${m.enabled ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
+                <button type="button" onClick={() => setEditing(open ? null : m.id)} className="w-full flex items-center gap-3 p-3 text-left bg-slate-50">
+                  <MachineArt art={m.art} className="w-16 h-12 shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold text-sm text-slate-900 truncate">{m.name}{!m.enabled && ' (désactivée)'}</span>
+                    <span className="block text-[11px] text-slate-500">{price} jetons · ×{m.multiplier} · {machineAdvantages(m)[0].split('pendant ')[1]}</span>
+                  </span>
+                  <span className="text-slate-400">{open ? '▴' : '▾'}</span>
+                </button>
+
+                {open && (
+                  <div className="p-4 space-y-3 border-t border-slate-200">
+                    <div>
+                      <label className={label}>Nom</label>
+                      <input type="text" maxLength={40} value={m.name} onChange={e => updateMachine(m.id, { name: e.target.value })} className={input} />
+                    </div>
+                    <div>
+                      <label className={label}>Description</label>
+                      <input type="text" maxLength={200} value={m.description || ''} onChange={e => updateMachine(m.id, { description: e.target.value })} className={input} />
+                    </div>
+                    <div>
+                      <label className={label}>Dessin</label>
+                      <select value={m.art} onChange={e => updateMachine(m.id, { art: e.target.value })} className={input}>
+                        {MACHINE_ARTS.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className={label}>Prix (jetons)</label>
+                        <input type="number" min="0" value={m.price_coins} onChange={e => updateMachine(m.id, { price_coins: e.target.value })} className={input} />
+                      </div>
+                      <div>
+                        <label className={label}>Durée (heures)</label>
+                        <input type="number" min="0.02" step="any" value={m.duration_hours} onChange={e => updateMachine(m.id, { duration_hours: e.target.value })} className={input} />
+                      </div>
+                      <div>
+                        <label className={label}>Multiplicateur ×</label>
+                        <input type="number" min="1" step="0.1" value={m.multiplier} onChange={e => updateMachine(m.id, { multiplier: e.target.value })} className={input} />
+                      </div>
+                      <div>
+                        <label className={label}>Bonus / session</label>
+                        <input type="number" min="0" value={m.bonus_coins} onChange={e => updateMachine(m.id, { bonus_coins: e.target.value })} className={input} />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={label}>Ordre d'affichage</label>
+                      <input type="number" value={m.sort_order} onChange={e => updateMachine(m.id, { sort_order: e.target.value })} className={input} />
+                    </div>
+                    <Toggle value={!!m.auto_claim} onChange={v => updateMachine(m.id, { auto_claim: v })} text="Récolte automatique" hint="Les jetons sont versés seuls à la fin du minage." />
+                    <Toggle value={!!m.enabled} onChange={v => updateMachine(m.id, { enabled: v })} text="Visible dans la boutique" />
+
+                    <div className={`text-[11px] rounded-xl px-3 py-2 border ${est > price ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                      Gain max estimé : <b>{est}</b> jetons pour <b>{price}</b> payés
+                      {est > price && ' — ⚠️ cette machine rapporte plus qu\'elle ne coûte (les jetons se retirent en FCFA).'}
+                    </div>
+
+                    <button onClick={() => saveMachine(m)} disabled={busy} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50 active:scale-95 transition">
+                      Sauvegarder cette machine
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
 
         {/* Zone sensible */}

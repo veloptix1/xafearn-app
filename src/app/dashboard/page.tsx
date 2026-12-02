@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import NotificationBell from '@/components/NotificationBell'
 import WelcomePopup from '@/components/WelcomePopup'
 import BottomNav from '@/components/BottomNav'
-import MiningCard from '@/components/MiningCard'
+import MiningTeaser from '@/components/MiningTeaser'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -306,8 +306,8 @@ export default function DashboardPage() {
 
             </div>
 
-            {/* CARTE MINAGE */}
-            <MiningCard />
+            {/* CARTE MINAGE (détails sur /dashboard/minage) */}
+            <MiningTeaser />
           </div>
         ) : (
           <div className="space-y-4">
