@@ -72,26 +72,39 @@ jobs:
       - name: Clé de signature (mises à jour sans désinstaller)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            if printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/xafearn.keystore" 2>/dev/null && [ -s "$RUNNER_TEMP/xafearn.keystore" ]; then
-              echo "KEYSTORE_PATH=$RUNNER_TEMP/xafearn.keystore" >> "$GITHUB_ENV"
-              echo "SIGNED=true" >> "$GITHUB_ENV"
-              echo "Clé de signature présente : APK signé"
-            else
-              echo "::warning::Le secret ANDROID_KEYSTORE_BASE64 est invalide : APK de test non signé"
-              echo "SIGNED=false" >> "$GITHUB_ENV"
-            fi
-          else
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "SIGNED=false" >> "$GITHUB_ENV"
-            echo "Pas de clé de signature : APK de test non signé avec ta clé (ajoute les secrets ANDROID_KEYSTORE_*)"
+            echo "Pas de clé de signature : APK de test (ajoute les secrets ANDROID_KEYSTORE_*)"
+            exit 0
           fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/xafearn.keystore" 2>/dev/null || true
+          if [ ! -s "$RUNNER_TEMP/xafearn.keystore" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 n'est pas du base64 valide : recopie le texte de la commande base64 -w0"
+            exit 1
+          fi
+          # Vérification de la clé : on lit son contenu et on détecte son alias automatiquement
+          if ! LIST=$(keytool -list -keystore "$RUNNER_TEMP/xafearn.keystore" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" 2>&1); then
+            echo "::error::Impossible d'ouvrir la clé. Réponse de keytool : $(echo "$LIST" | grep -v '^$' | head -3 | tr '\n' ' ')"
+            echo "::error::Vérifie que ANDROID_KEYSTORE_PASSWORD est exactement le mot de passe choisi (sans espace)."
+            exit 1
+          fi
+          ALIAS=$(echo "$LIST" | grep -m1 'PrivateKeyEntry' | cut -d, -f1 | tr -d ' ')
+          if [ -z "$ALIAS" ]; then
+            echo "::error::La clé ne contient aucune clé privée (PrivateKeyEntry). Contenu : $(echo "$LIST" | tail -3 | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "Clé ouverte, alias détecté : $ALIAS"
+          echo "KEY_ALIAS_DETECTED=$ALIAS" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/xafearn.keystore" >> "$GITHUB_ENV"
+          echo "SIGNED=true" >> "$GITHUB_ENV"
 
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ env.KEY_ALIAS_DETECTED }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
