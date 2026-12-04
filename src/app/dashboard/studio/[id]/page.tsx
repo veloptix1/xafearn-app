@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import Toast from '@/components/Toast'
@@ -16,8 +16,9 @@ const lab = 'block text-xs font-bold text-slate-500 uppercase mb-1.5'
 export default function FormationEditorPage() {
   const [supabase] = useState(() => createClient())
   const router = useRouter()
-  const params = useParams()
-  const seriesId = params.id as string
+  // Export statique : la page est « default », l'identifiant de la formation est dans le hash (#uuid)
+  const [seriesId, setSeriesId] = useState('')
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [loading, setLoading] = useState(true)
   const [series, setSeries] = useState<any>(null)
@@ -57,12 +58,24 @@ export default function FormationEditorPage() {
     setTimeout(() => setToast(null), 3200)
   }
 
+  // Lit l'identifiant dans le hash, et le relit si le hash change
+  useEffect(() => {
+    const read = () => setSeriesId(window.location.hash.replace('#', '').trim())
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+
   const load = useCallback(async () => {
+    if (!seriesId) { setLoading(false); setLoadError('Aucune formation sélectionnée.'); return }
+    setLoading(true)
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
 
-    const { data: s } = await supabase.from('series').select('*').eq('id', seriesId).single()
-    if (!s || s.creator_id !== user.id) return router.push('/dashboard/studio')
+    const { data: s, error: sErr } = await supabase.from('series').select('*').eq('id', seriesId).maybeSingle()
+    if (sErr || !s) { setLoading(false); setLoadError(sErr?.message || 'Formation introuvable.'); return }
+    if (s.creator_id !== user.id) { setLoading(false); setLoadError("Cette formation ne t'appartient pas."); return }
+    setLoadError(null)
     setSeries(s)
     setETitle(s.title); setEDesc(s.description || ''); setEObj(s.objectives || ''); setEReq(s.requirements || '')
     setELevel(s.level || 'debutant'); setECategory(s.category || '')
@@ -71,6 +84,7 @@ export default function FormationEditorPage() {
       supabase.from('episodes').select('id, episode_number, title, summary, is_free, price_in_coins, duration_minutes, resource_url, views_count').eq('series_id', seriesId).order('episode_number', { ascending: true }),
       supabase.rpc('get_formation_settings'),
     ])
+    if (eps.error) showToast('Leçons non chargées : ' + eps.error.message, 'error')
     setEpisodes(eps.data || [])
     if (st.data) setSettings({ ...DEFAULT_SETTINGS, ...(st.data as FormationSettings) })
     // leçons déjà achetées (non supprimables)
@@ -224,7 +238,13 @@ export default function FormationEditorPage() {
   }
 
   if (loading) return <div className="text-center py-20 text-slate-500">Chargement...</div>
-  if (!series) return null
+  if (!series) return (
+    <main className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+      <p className="text-4xl mb-3">🎓</p>
+      <p className="font-bold text-slate-900">{loadError || 'Formation introuvable.'}</p>
+      <Link href="/dashboard/studio" className="mt-6 px-6 py-3 bg-sky-500 text-white font-bold rounded-xl">Retour au studio</Link>
+    </main>
+  )
 
   const st = STATUS_LABELS[series.moderation_status] ?? STATUS_LABELS.approved
   const earnings = series.total_earnings || 0

@@ -89,7 +89,7 @@ export default function StudioPage() {
       showToast('Formation créée ! Ajoute ta première leçon.')
       setIsCreateOpen(false)
       setTitle(''); setDescription(''); setObjectives(''); setRequirements(''); setCover(null)
-      if (data?.id) router.push(`/dashboard/studio/${data.id}`)
+      if (data?.id) router.push(`/dashboard/studio/default#${data.id}`)
       else void load()
     } catch (err: any) {
       showToast(err.message || 'Création impossible.', 'error')
@@ -159,7 +159,7 @@ export default function StudioPage() {
               {list.map((s) => {
                 const st = STATUS_LABELS[s.moderation_status] ?? STATUS_LABELS.approved
                 return (
-                  <Link key={s.id} href={`/dashboard/studio/${s.id}`} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm active:bg-slate-50 transition flex gap-3 items-center">
+                  <Link key={s.id} href={`/dashboard/studio/default#${s.id}`} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm active:bg-slate-50 transition flex gap-3 items-center">
                     {s.cover_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={s.cover_url} className="w-16 h-20 rounded-xl object-cover bg-slate-100" alt={s.title} />

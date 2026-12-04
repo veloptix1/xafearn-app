@@ -343,13 +343,13 @@ begin
   if NEW.moderation_status is distinct from OLD.moderation_status then
     if NEW.moderation_status = 'approved' then
       insert into public.notifications (user_id, title, message, link)
-      values (NEW.creator_id, '✅ Formation validée', '« ' || left(NEW.title, 80) || ' » est maintenant visible par tous. Bonne vente !', '/dashboard/studio/' || NEW.id);
+      values (NEW.creator_id, '✅ Formation validée', '« ' || left(NEW.title, 80) || ' » est maintenant visible par tous. Bonne vente !', '/dashboard/studio/default#' || NEW.id);
     elsif NEW.moderation_status = 'rejected' then
       insert into public.notifications (user_id, title, message, link)
-      values (NEW.creator_id, '❌ Formation refusée', '« ' || left(NEW.title, 60) || ' » : ' || coalesce(nullif(NEW.rejection_reason, ''), 'contenu non conforme') || '. Corrige-la puis republie-la.', '/dashboard/studio/' || NEW.id);
+      values (NEW.creator_id, '❌ Formation refusée', '« ' || left(NEW.title, 60) || ' » : ' || coalesce(nullif(NEW.rejection_reason, ''), 'contenu non conforme') || '. Corrige-la puis republie-la.', '/dashboard/studio/default#' || NEW.id);
     elsif NEW.moderation_status = 'suspended' then
       insert into public.notifications (user_id, title, message, link)
-      values (NEW.creator_id, '⛔ Formation suspendue', '« ' || left(NEW.title, 60) || ' » a été suspendue. Contacte le support.', '/dashboard/studio/' || NEW.id);
+      values (NEW.creator_id, '⛔ Formation suspendue', '« ' || left(NEW.title, 60) || ' » a été suspendue. Contacte le support.', '/dashboard/studio/default#' || NEW.id);
     end if;
   end if;
   return NEW;
@@ -739,7 +739,7 @@ begin
 
   if v_new then
     insert into public.notifications (user_id, title, message, link)
-    values (s.creator_id, '⭐ Nouvel avis', p_rating || '/5 sur « ' || left(s.title, 60) || ' »', '/dashboard/studio/' || s.id);
+    values (s.creator_id, '⭐ Nouvel avis', p_rating || '/5 sur « ' || left(s.title, 60) || ' »', '/dashboard/studio/default#' || s.id);
   end if;
   return jsonb_build_object('success', true);
 end;
