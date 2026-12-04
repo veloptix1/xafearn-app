@@ -74,7 +74,7 @@ export default function PublicProfilePage() {
   }
 
   const handleShare = async () => {
-    const shareUrl = `${SITE_URL}/u/placeholder#${userId}`
+    const shareUrl = `${SITE_URL}/u/#${userId}`
     const shareText = `Découvre le profil de ${profile?.full_name} sur XAFEARN`
 
     try {

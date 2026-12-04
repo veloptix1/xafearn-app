@@ -243,7 +243,7 @@ export default function ReseauPage() {
   }
 
   const handleShare = async (post: any) => {
-    const shareUrl = `${SITE_URL}/u/placeholder#${post.user_id}`
+    const shareUrl = `${SITE_URL}/u/#${post.user_id}`
     const shareText = post.text_content 
       ? `Découvre cette publication de ${post.profiles?.full_name} sur XAFEARN !` 
       : `Découvre le profil de ${post.profiles?.full_name} sur XAFEARN`
@@ -378,7 +378,7 @@ export default function ReseauPage() {
         <div className="bg-white/50 backdrop-blur-sm border-b border-slate-200/50 py-3">
           <div className="px-4 flex gap-4 overflow-x-auto no-scrollbar">
             {trending.map((creator) => (
-              <button key={creator.id} onClick={() => { window.location.href = `/u/placeholder#${creator.id}`; }} className="flex flex-col items-center gap-1.5 shrink-0 active:scale-95 transition">
+              <button key={creator.id} onClick={() => { window.location.href = `/u/#${creator.id}`; }} className="flex flex-col items-center gap-1.5 shrink-0 active:scale-95 transition">
                 <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 p-0.5 shadow-md">
                   <div className="w-full h-full bg-white rounded-full flex items-center justify-center font-black text-xl text-slate-800">
                     {creator.name.charAt(0)}
@@ -411,7 +411,7 @@ export default function ReseauPage() {
               <div key={post.id} className="bg-white rounded-3xl overflow-hidden shadow-md border border-slate-100 mx-3">
                 
                 <div className="flex items-center justify-between p-3">
-                  <button onClick={() => { window.location.href = `/u/placeholder#${post.user_id}`; }} className="flex items-center gap-3 active:opacity-70 transition flex-1 min-w-0 text-left">
+                  <button onClick={() => { window.location.href = `/u/#${post.user_id}`; }} className="flex items-center gap-3 active:opacity-70 transition flex-1 min-w-0 text-left">
                     <div className="w-10 h-10 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-full flex items-center justify-center font-bold text-white shadow-sm shrink-0">
                       {post.profiles?.full_name?.charAt(0)}
                     </div>
