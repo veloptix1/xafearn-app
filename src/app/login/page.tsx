@@ -12,6 +12,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [mfa, setMfa] = useState<{ factorId: string } | null>(null)
+  const [mfaCode, setMfaCode] = useState('')
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,6 +43,22 @@ export default function LoginPage() {
       return
     }
     
+    // Double authentification : si le compte en a une, on demande le code avant d'entrer
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+      const { data: factors } = await supabase.auth.mfa.listFactors()
+      const totp = factors?.totp?.find((f: any) => f.status === 'verified')
+      if (totp) {
+        setMfa({ factorId: totp.id })
+        setLoading(false)
+        return
+      }
+    }
+
+    await finishLogin()
+  }
+
+  async function finishLogin() {
     // Alerte de connexion : enregistre l'appareil (ne bloque jamais la connexion)
     try {
       const { getDeviceKey, getDeviceLabel } = await import('@/lib/device')
@@ -49,6 +67,56 @@ export default function LoginPage() {
 
     router.push('/dashboard')
     router.refresh()
+  }
+
+  async function verifyMfa() {
+    if (!mfa) return
+    if (mfaCode.trim().length !== 6) return setError('Entre le code à 6 chiffres.')
+    setLoading(true)
+    setError(null)
+    const { error: vErr } = await supabase.auth.mfa.challengeAndVerify({ factorId: mfa.factorId, code: mfaCode.trim() })
+    if (vErr) {
+      setError('Code incorrect ou expiré. Réessaie avec le code actuel.')
+      setLoading(false)
+      return
+    }
+    setMfa(null)
+    setMfaCode('')
+    await finishLogin()
+  }
+
+  async function cancelMfa() {
+    await supabase.auth.signOut()
+    setMfa(null)
+    setMfaCode('')
+    setError(null)
+    setLoading(false)
+  }
+
+  // Étape « code de vérification »
+  if (mfa) {
+    return (
+      <main className="min-h-dvh flex items-center justify-center p-4 bg-slate-50">
+        <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <h1 className="text-xl font-black text-slate-900">Vérification en deux étapes</h1>
+          <p className="text-sm text-slate-600">Entre le code à 6 chiffres affiché dans ton application d&apos;authentification.</p>
+          <input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={mfaCode}
+            onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+            placeholder="000000"
+            className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-center text-2xl tracking-[0.4em] font-bold outline-none focus:border-sky-500"
+          />
+          {error && <p className="text-sm text-rose-600 font-medium">{error}</p>}
+          <button onClick={verifyMfa} disabled={loading} className="w-full py-3.5 bg-sky-500 text-white font-bold rounded-xl disabled:opacity-50">
+            {loading ? 'Vérification…' : 'Valider'}
+          </button>
+          <button onClick={cancelMfa} disabled={loading} className="w-full py-3 text-slate-600 font-bold text-sm">Annuler</button>
+        </div>
+      </main>
+    )
   }
 
   return (

@@ -21,6 +21,13 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         return
       }
 
+      // Double authentification active mais session non vérifiée : retour à la connexion
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+        router.replace('/login')
+        return
+      }
+
       setIsAuth(true)
       setLoading(false)
     }
