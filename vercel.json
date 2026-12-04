@@ -1,5 +1,12 @@
 {
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "redirects": [
+    {
+      "source": "/xafearn.apk",
+      "destination": "https://github.com/veloptix1/xafearn-app/releases/latest/download/xafearn.apk",
+      "permanent": false
+    }
+  ]
 }
