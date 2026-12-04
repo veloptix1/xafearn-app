@@ -91,6 +91,11 @@ export default function AdminOverviewPage() {
           <p className="font-black text-slate-900 text-sm">Minage</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Réglages, pause, stats</p>
         </Link>
+        <Link href="/dashboard/admin/formations" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm active:bg-slate-50 transition">
+          <div className="w-10 h-10 bg-amber-500 rounded-xl mb-3 flex items-center justify-center text-white text-lg shadow-md">🎓</div>
+          <p className="font-black text-slate-900 text-sm">Formations</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Valider, régler, suivre</p>
+        </Link>
       </div>
 
       <div className="bg-gradient-to-br from-sky-500 to-blue-600 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden">

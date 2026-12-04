@@ -19,7 +19,7 @@ export default function MyLibraryPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
 
-    // On récupère les séries favorites de l'utilisateur
+    // On récupère les formations favorites de l'utilisateur
     const { data } = await supabase
       .from('series_favorites')
       .select('series_id, series:series_id(*)')
@@ -46,9 +46,9 @@ export default function MyLibraryPage() {
           <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
             <div className="text-5xl mb-4">📚</div>
             <h2 className="text-xl font-bold text-slate-900 mb-2">Ta bibliothèque est vide</h2>
-            <p className="text-slate-500 text-sm mb-6">Ajoute des séries en favori pour les retrouver ici.</p>
+            <p className="text-slate-500 text-sm mb-6">Ajoute des formations en favori pour les retrouver ici.</p>
             <Link href="/series" className="px-6 py-3 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition shadow-md inline-block">
-              Explorer les séries
+              Explorer les formations
             </Link>
           </div>
         ) : (

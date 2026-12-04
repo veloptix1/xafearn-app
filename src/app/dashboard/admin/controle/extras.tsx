@@ -27,7 +27,7 @@ const ago = (iso?: string | null) => {
 const SOURCE_LABELS: Record<string, string> = {
   inconnu: '❓ Origine inconnue', bonus_quotidien: 'Bonus quotidien', roue: 'Roue', coffre: 'Coffres', pourboire: 'Pourboires',
   retrait: 'Retraits FCFA', retrait_jetons: 'Retraits de jetons', achat_jetons: 'Achat de jetons', conversion_jetons: 'Conversion jetons',
-  campagne: 'Campagnes', paiement_leekpay: 'Paiements LeekPay', episode: 'Épisodes', produit_marche: 'Marché', retrait_bonus: 'Retrait bonus',
+  campagne: 'Campagnes', paiement_leekpay: 'Paiements LeekPay', episode: 'Leçons achetées', vente_formation: 'Ventes de formations', minage: 'Minage', location_machine: 'Machines louées', produit_marche: 'Marché', retrait_bonus: 'Retrait bonus',
   bonus_vers_solde: 'Bonus → solde', credits_ia: 'Crédits IA', activation_premium: 'Activation Premium', ajustement_admin: 'Ajustement admin',
   validation_preuve: 'Validation de preuve', traitement_retrait: 'Traitement de retrait', traitement_campagne: 'Traitement de campagne', suppression_compte: 'Suppression de compte',
 }

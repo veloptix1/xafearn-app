@@ -1,391 +1,689 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import ReportButton from '@/components/ReportButton'
+import { Stars, StarInput } from '@/components/formations/Stars'
+import CertificateModal from '@/components/formations/CertificateModal'
+import {
+  DEFAULT_SETTINGS, LEVELS, levelLabel, fmtDuration, fmtNum, splitLines,
+  type FormationSettings, type FormationCard, type FormationDetail, type Lesson, type Review,
+} from '@/lib/formations'
 
-const CATEGORIES = ['Tout', 'Romance', 'Action', 'Thriller', 'Fantastique', 'Science-Fiction', 'Drame', 'Comédie', 'Horreur', 'Aventure']
+type MyCourse = {
+  id: string; title: string; cover_url: string | null; category: string | null; creator_name: string
+  total: number; done: number; certificate_code: string | null
+}
+type Content = { content_type: string | null; content_media_url: string | null; content_text: string | null; resource_url: string | null }
 
-type Profile = { id: string; coins_balance: number | null }
-type Series = {
-  id: string
-  title: string
-  description: string | null
-  cover_url: string | null
-  category: string | null
-  content_type: string | null
-  profiles?: { full_name: string | null } | null
-}
-type Episode = {
-  id: string
-  episode_number: number
-  title: string
-  is_free: boolean
-  price_in_coins: number
-  content_media_url?: string | null
-  content_text?: string | null
-}
+const topPad = { paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }
+const bottomPad = { paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }
 
 const BackIcon = () => (
   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
 )
 
-export default function SeriesPage() {
+const SORTS = [
+  { key: 'popular', label: 'Populaires' },
+  { key: 'new', label: 'Nouveautés' },
+  { key: 'rating', label: 'Mieux notées' },
+  { key: 'cheap', label: 'Moins chères' },
+]
+
+export default function FormationsPage() {
   const [supabase] = useState(() => createClient())
   const router = useRouter()
 
   const [loading, setLoading] = useState(true)
-  const [series, setSeries] = useState<Series[]>([])
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('Tout')
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [settings, setSettings] = useState<FormationSettings>(DEFAULT_SETTINGS)
+  const [coins, setCoins] = useState(0)
+  const [userName, setUserName] = useState('')
+  const [tab, setTab] = useState<'explore' | 'mine'>('explore')
   const [notice, setNotice] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
 
-  const [activeSeries, setActiveSeries] = useState<Series | null>(null)
-  const [episodes, setEpisodes] = useState<Episode[]>([])
-  const [episodesLoading, setEpisodesLoading] = useState(false)
-  const [unlockedIds, setUnlockedIds] = useState<string[]>([])
-  const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null)
-  const [isFavorite, setIsFavorite] = useState(false)
-  const [unlockTarget, setUnlockTarget] = useState<Episode | null>(null)
+  // Explorer
+  const [list, setList] = useState<FormationCard[]>([])
+  const [listLoading, setListLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [category, setCategory] = useState('Tout')
+  const [level, setLevel] = useState('')
+  const [sort, setSort] = useState('popular')
+  const [mine, setMine] = useState<MyCourse[]>([])
+
+  // Fiche + lecteur
+  const [detail, setDetail] = useState<FormationDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [activeLesson, setActiveLesson] = useState<Lesson | null>(null)
+  const [content, setContent] = useState<Content | null>(null)
+  const [contentLoading, setContentLoading] = useState(false)
+  const [buyTarget, setBuyTarget] = useState<{ kind: 'lesson'; lesson: Lesson } | { kind: 'bundle' } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [showCert, setShowCert] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const openedFromLink = useRef(false)
 
   const flash = useCallback((text: string, tone: 'error' | 'success' = 'error') => setNotice({ text, tone }), [])
-
   useEffect(() => {
     if (!notice) return
     const t = setTimeout(() => setNotice(null), 3500)
     return () => clearTimeout(t)
   }, [notice])
 
+  // ───────────── Chargement de la fiche ─────────────
+  const loadDetail = useCallback(async (id: string, push: boolean) => {
+    setDetailLoading(true)
+    if (push) window.history.pushState({ xafSeries: 'detail' }, '', '#formation')
+    const { data, error } = await supabase.rpc('get_formation_detail', { p_series_id: id })
+    if (error || !data?.success) {
+      flash(data?.error || 'Impossible de charger la formation.')
+      setDetail(null)
+      setDetailLoading(false)
+      return null
+    }
+    const d = data as FormationDetail
+    setDetail(d)
+    setRating(d.my_review?.rating ?? 0)
+    setComment(d.my_review?.comment ?? '')
+    setDetailLoading(false)
+    const rv = await supabase.rpc('get_course_reviews', { p_series_id: id, p_limit: 30 })
+    setReviews(Array.isArray(rv.data) ? (rv.data as Review[]) : [])
+    return d
+  }, [supabase, flash])
+
   // Chargement initial
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      if (!session) {
-        router.replace('/login')
-        return
-      }
-      const [profRes, seriesRes] = await Promise.all([
-        supabase.from('profiles').select('id, coins_balance').eq('id', session.user.id).single(),
-        supabase
-          .from('series')
-          .select('id, title, description, cover_url, category, content_type, profiles(full_name)')
-          .eq('is_published', true)
-          .order('created_at', { ascending: false }),
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) { router.replace('/login'); return }
+      const [prof, st] = await Promise.all([
+        supabase.from('profiles').select('full_name, coins_balance').eq('id', session.user.id).single(),
+        supabase.rpc('get_formation_settings'),
       ])
       if (cancelled) return
-      setProfile((profRes.data as Profile | null) ?? { id: session.user.id, coins_balance: 0 })
-      if (seriesRes.error) flash('Impossible de charger les séries.')
-      setSeries((seriesRes.data ?? []) as unknown as Series[])
+      setCoins(Number(prof.data?.coins_balance || 0))
+      setUserName(prof.data?.full_name || '')
+      if (st.data) setSettings({ ...DEFAULT_SETTINGS, ...(st.data as FormationSettings) })
       setLoading(false)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [supabase, router, flash])
 
-  // Le bouton retour du téléphone remonte d'un niveau : lecteur → épisodes → grille
+      // Lien direct ?f=<id> (notification, partage)
+      const f = new URLSearchParams(window.location.search).get('f')
+      if (f && !openedFromLink.current) {
+        openedFromLink.current = true
+        void loadDetail(f, true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [supabase, router, loadDetail])
+
+  // Recherche avec petite attente
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 350)
+    return () => clearTimeout(t)
+  }, [search])
+
+  // Liste des formations
+  useEffect(() => {
+    if (loading) return
+    let cancelled = false
+    ;(async () => {
+      setListLoading(true)
+      const { data, error } = await supabase.rpc('list_formations', {
+        p_search: debounced, p_category: category === 'Tout' ? '' : category, p_level: level, p_sort: sort, p_limit: 60,
+      })
+      if (cancelled) return
+      if (error) flash('Impossible de charger les formations.')
+      setList(Array.isArray(data) ? (data as FormationCard[]) : [])
+      setListLoading(false)
+    })()
+    return () => { cancelled = true }
+  }, [supabase, loading, debounced, category, level, sort, flash])
+
+  const loadMine = useCallback(async () => {
+    const { data } = await supabase.rpc('my_courses')
+    setMine(Array.isArray(data) ? (data as MyCourse[]) : [])
+  }, [supabase])
+  useEffect(() => { if (!loading && tab === 'mine') void loadMine() }, [loading, tab, loadMine])
+
+  // Bouton retour du téléphone : lecteur → fiche → liste
   useEffect(() => {
     const onPop = () => {
       const st = window.history.state?.xafSeries
-      if (st !== 'player') setActiveEpisode(null)
-      if (!st) {
-        setActiveSeries(null)
-        setEpisodes([])
-      }
-      setUnlockTarget(null)
+      if (st !== 'player') { setActiveLesson(null); setContent(null) }
+      if (!st) { setDetail(null); setReviews([]) }
+      setBuyTarget(null)
+      setShowCert(false)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-
   const goBack = () => window.history.back()
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return series.filter(
-      (s) =>
-        (category === 'Tout' || s.category === category) &&
-        (!q || s.title?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q))
-    )
-  }, [series, search, category])
+  // ───────────── Lecture d'une leçon ─────────────
+  const isUnlocked = (l: Lesson) => !!detail && (l.is_free || detail.is_owner || detail.is_admin || detail.unlocked_ids.includes(l.id))
 
-  const openSeries = async (s: Series) => {
-    setActiveSeries(s)
-    setEpisodes([])
-    setIsFavorite(false)
-    setEpisodesLoading(true)
-    window.history.pushState({ xafSeries: 'detail' }, '', '#serie')
+  const openLesson = async (l: Lesson) => {
+    if (!detail) return
+    setContentLoading(true)
+    const { data, error } = await supabase.rpc('get_lesson_content', { p_episode_id: l.id })
+    setContentLoading(false)
+    if (error || !data?.success) { flash(data?.error || 'Impossible de charger la leçon.'); return }
+    setContent(data as Content)
+    if (!activeLesson) window.history.pushState({ xafSeries: 'player' }, '', '#lecon')
+    setActiveLesson(l)
+    void supabase.rpc('increment_episode_views', { p_episode_id: l.id, p_series_id: detail.formation.id })
+  }
 
-    const { data: eps, error } = await supabase
-      .from('episodes')
-      .select('id, episode_number, title, is_free, price_in_coins')
-      .eq('series_id', s.id)
-      .order('episode_number', { ascending: true })
-    if (error) flash('Impossible de charger les épisodes.')
-    const list = (eps ?? []) as Episode[]
-    setEpisodes(list)
+  const tapLesson = (l: Lesson) => {
+    if (!detail || contentLoading) return
+    if (isUnlocked(l)) void openLesson(l)
+    else setBuyTarget({ kind: 'lesson', lesson: l })
+  }
 
-    if (profile && list.length > 0) {
-      const [unlocks, fav] = await Promise.all([
-        supabase.from('episode_unlocks').select('episode_id').eq('user_id', profile.id).in('episode_id', list.map((e) => e.id)),
-        supabase.from('series_favorites').select('id').eq('user_id', profile.id).eq('series_id', s.id).maybeSingle(),
-      ])
-      setUnlockedIds((unlocks.data ?? []).map((u: { episode_id: string }) => u.episode_id))
-      setIsFavorite(!!fav.data)
+  const markDone = async () => {
+    if (!activeLesson || !detail || busy) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('mark_lesson_done', { p_episode_id: activeLesson.id })
+    setBusy(false)
+    if (error || !data?.success) { flash(data?.error || 'Action impossible.'); return }
+    setDetail((d) => d ? { ...d, done_ids: d.done_ids.includes(activeLesson.id) ? d.done_ids : [...d.done_ids, activeLesson.id], certificate_code: data.certificate_code ?? d.certificate_code } : d)
+    if (data.certificate_code) { flash('🎓 Formation terminée : certificat obtenu !', 'success'); setShowCert(true) }
+    else flash('Leçon terminée ✅', 'success')
+  }
+
+  // ───────────── Achat ─────────────
+  const confirmBuy = async () => {
+    if (!buyTarget || !detail || busy) return
+    setBusy(true)
+    const { data, error } = buyTarget.kind === 'lesson'
+      ? await supabase.rpc('buy_lesson', { p_episode_id: buyTarget.lesson.id })
+      : await supabase.rpc('buy_course', { p_series_id: detail.formation.id })
+    setBusy(false)
+    if (error || !data?.success) { flash(data?.error || 'Achat impossible.'); return }
+    setCoins(Number(data.new_coins_balance ?? coins))
+    const target = buyTarget
+    setBuyTarget(null)
+    const d = await loadDetail(detail.formation.id, false)
+    flash(target.kind === 'bundle' ? `Formation débloquée (${data.lessons} leçons) 🎉` : 'Leçon débloquée 🎉', 'success')
+    if (target.kind === 'lesson' && d) {
+      const l = d.lessons.find((x) => x.id === target.lesson.id)
+      if (l) void openLesson(l)
     }
-    setEpisodesLoading(false)
   }
 
   const toggleFavorite = async () => {
-    if (!profile || !activeSeries) return
-    const next = !isFavorite
-    setIsFavorite(next) // réponse immédiate, annulée si erreur
-    const { error } = next
-      ? await supabase.from('series_favorites').insert({ user_id: profile.id, series_id: activeSeries.id })
-      : await supabase.from('series_favorites').delete().eq('user_id', profile.id).eq('series_id', activeSeries.id)
-    if (error) {
-      setIsFavorite(!next)
-      flash('Action impossible pour le moment.')
-    }
+    if (!detail) return
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return
+    const fav = detail.is_favorite
+    const res = fav
+      ? await supabase.from('series_favorites').delete().eq('user_id', session.user.id).eq('series_id', detail.formation.id)
+      : await supabase.from('series_favorites').insert({ user_id: session.user.id, series_id: detail.formation.id })
+    if (res.error) { flash('Action impossible.'); return }
+    setDetail({ ...detail, is_favorite: !fav })
+    flash(fav ? 'Retirée des favoris' : 'Ajoutée aux favoris', 'success')
   }
 
-  const playEpisode = async (ep: Episode) => {
-    if (!activeSeries || busy) return
-    setBusy(true)
-    const { data, error } = await supabase
-      .from('episodes')
-      .select('content_media_url, content_text')
-      .eq('id', ep.id)
-      .single()
-    setBusy(false)
-    if (error || !data) {
-      flash("Cet épisode n'est pas disponible.")
+  const sendReview = async () => {
+    if (!detail || reviewBusy) return
+    if (rating < 1) { flash('Choisis une note de 1 à 5 étoiles.'); return }
+    setReviewBusy(true)
+    const { data, error } = await supabase.rpc('submit_review', { p_series_id: detail.formation.id, p_rating: rating, p_comment: comment })
+    setReviewBusy(false)
+    if (error || !data?.success) { flash(data?.error || 'Envoi impossible.'); return }
+    flash('Merci pour ton avis ⭐', 'success')
+    await loadDetail(detail.formation.id, false)
+  }
+
+  const share = async (text: string, url: string) => {
+    try {
+      const { Share } = await import('@capacitor/share')
+      await Share.share({ title: 'XAFEARN', text, url, dialogTitle: 'Partager' })
       return
-    }
-    const full: Episode = { ...ep, ...(data as Pick<Episode, 'content_media_url' | 'content_text'>) }
-    setActiveEpisode(full)
-    // Si on lit un épisode depuis le lecteur (suivant/précédent), on remplace l'entrée d'historique
-    if (window.history.state?.xafSeries === 'player') window.history.replaceState({ xafSeries: 'player' }, '', '#lecture')
-    else window.history.pushState({ xafSeries: 'player' }, '', '#lecture')
-    void supabase.rpc('increment_episode_views', { p_episode_id: ep.id, p_series_id: activeSeries.id })
+    } catch { /* hors application : on tente le partage du navigateur */ }
+    try {
+      if (navigator.share) { await navigator.share({ title: 'XAFEARN', text, url }); return }
+      await navigator.clipboard.writeText(`${text} ${url}`)
+      flash('Lien copié', 'success')
+    } catch { /* annulé */ }
   }
-
-  const isEpisodeUnlocked = (ep: Episode) => ep.is_free || unlockedIds.includes(ep.id)
-
-  const tapEpisode = (ep: Episode) => (isEpisodeUnlocked(ep) ? playEpisode(ep) : setUnlockTarget(ep))
-
-  const confirmUnlock = async () => {
-    if (!unlockTarget || !profile || busy) return
-    const ep = unlockTarget
-    if ((profile.coins_balance ?? 0) < ep.price_in_coins) return
-    setBusy(true)
-    const { error } = await supabase.rpc('unlock_episode', { p_episode_id: ep.id, p_user_id: profile.id })
-    if (error) {
-      setBusy(false)
-      flash("Le déblocage a échoué. Réessaie.")
-      return
-    }
-    setUnlockedIds((prev) => [...prev, ep.id])
-    const { data: fresh } = await supabase.from('profiles').select('coins_balance').eq('id', profile.id).single()
-    if (fresh) setProfile({ ...profile, coins_balance: (fresh as { coins_balance: number | null }).coins_balance })
-    setUnlockTarget(null)
-    setBusy(false)
-    await playEpisode(ep)
-  }
-
-  const topPad = { paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }
-  const bottomPad = { paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }
+  const shareFormation = () => detail && share(`Découvre la formation « ${detail.formation.title} » sur XAFEARN`, `https://xafearn.com/series?f=${detail.formation.id}`)
 
   const noticeBanner = notice && (
-    <div
-      role="alert"
-      onClick={() => setNotice(null)}
-      className={`fixed left-3 right-3 z-[300] text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg ${notice.tone === 'error' ? 'bg-red-600' : 'bg-emerald-600'}`}
-      style={{ top: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}
-    >
+    <div className={`fixed left-1/2 -translate-x-1/2 z-[400] px-4 py-2.5 rounded-full text-sm font-bold shadow-xl max-w-[90%] text-center ${notice.tone === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`} style={{ top: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}>
       {notice.text}
     </div>
   )
 
-  // Feuille de confirmation de déblocage (visible depuis la fiche et depuis le lecteur)
-  const unlockSheet = unlockTarget && (
-    <div className="fixed inset-0 z-[250] bg-slate-900/60 flex items-end justify-center" onClick={() => !busy && setUnlockTarget(null)}>
-      <div className="bg-white rounded-t-3xl w-full max-w-md p-5" style={bottomPad} onClick={(e) => e.stopPropagation()}>
-        <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
-        <h2 className="font-black text-slate-900 text-lg">Débloquer l&apos;épisode {unlockTarget.episode_number}</h2>
-        <p className="text-sm text-slate-500 mt-1 truncate">{unlockTarget.title}</p>
-        <div className="flex items-center justify-between bg-slate-50 rounded-xl p-4 mt-4 text-sm">
-          <span className="text-slate-500">Prix</span>
-          <span className="font-black text-amber-600">{unlockTarget.price_in_coins} jetons</span>
-        </div>
-        <div className="flex items-center justify-between bg-slate-50 rounded-xl p-4 mt-2 text-sm">
-          <span className="text-slate-500">Ton solde</span>
-          <span className="font-black text-slate-900">{profile?.coins_balance ?? 0} jetons</span>
-        </div>
-        {(profile?.coins_balance ?? 0) < unlockTarget.price_in_coins ? (
+  // ───────────── Feuille d'achat ─────────────
+  const buySheet = buyTarget && detail && (
+    <div className="fixed inset-0 z-[350] bg-black/60 flex items-end" onClick={() => !busy && setBuyTarget(null)}>
+      <div className="w-full bg-white rounded-t-3xl p-5" style={bottomPad} onClick={(e) => e.stopPropagation()}>
+        <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4" />
+        {buyTarget.kind === 'lesson' ? (
           <>
-            <p className="text-sm text-red-600 font-semibold mt-3">Solde insuffisant.</p>
-            <Link href="/dashboard/jetons/acheter" className="block text-center w-full mt-3 py-3.5 bg-sky-500 text-white font-bold rounded-xl">Acheter des jetons</Link>
+            <p className="text-[11px] font-bold text-sky-600">LEÇON {buyTarget.lesson.episode_number}</p>
+            <h3 className="text-lg font-black text-slate-900 leading-snug">{buyTarget.lesson.title}</h3>
+            <div className="mt-4 flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
+              <span className="text-sm text-slate-600">Prix</span>
+              <span className="font-black text-slate-900">{fmtNum(buyTarget.lesson.price_in_coins)} jetons</span>
+            </div>
           </>
         ) : (
-          <button onClick={confirmUnlock} disabled={busy} className="w-full mt-4 py-3.5 bg-sky-500 text-white font-bold rounded-xl disabled:opacity-60 active:bg-sky-600">
-            {busy ? 'Déblocage…' : 'Débloquer et lire'}
-          </button>
+          <>
+            <p className="text-[11px] font-bold text-emerald-600">FORMATION COMPLÈTE</p>
+            <h3 className="text-lg font-black text-slate-900 leading-snug">{detail.formation.title}</h3>
+            <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+              <p className="text-sm text-slate-600">{detail.bundle.count} leçon{detail.bundle.count > 1 ? 's' : ''} restante{detail.bundle.count > 1 ? 's' : ''}</p>
+              <p className="mt-1"><span className="line-through text-slate-400 text-sm mr-2">{fmtNum(detail.bundle.full_price)}</span><span className="font-black text-xl text-emerald-700">{fmtNum(detail.bundle.price)} jetons</span> <span className="text-xs font-bold text-emerald-700">-{detail.bundle.discount_pct}%</span></p>
+            </div>
+          </>
         )}
-        <button onClick={() => setUnlockTarget(null)} disabled={busy} className="w-full mt-2 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl">Annuler</button>
+        <div className="mt-2 flex items-center justify-between px-1 text-xs text-slate-500">
+          <span>Ton solde</span><span className="font-bold">{fmtNum(coins)} jetons</span>
+        </div>
+        {(() => {
+          const price = buyTarget.kind === 'lesson' ? buyTarget.lesson.price_in_coins : detail.bundle.price
+          return coins < price ? (
+            <Link href="/dashboard/jetons/acheter" className="block text-center w-full mt-4 py-3.5 bg-amber-500 text-white font-bold rounded-xl">Acheter des jetons</Link>
+          ) : (
+            <button onClick={confirmBuy} disabled={busy} className="w-full mt-4 py-3.5 bg-sky-500 text-white font-bold rounded-xl disabled:opacity-60 active:bg-sky-600">
+              {busy ? 'Achat en cours…' : buyTarget.kind === 'lesson' ? 'Débloquer et lire' : 'Tout débloquer'}
+            </button>
+          )
+        })()}
+        <button onClick={() => setBuyTarget(null)} disabled={busy} className="w-full mt-2 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl">Annuler</button>
       </div>
     </div>
   )
 
+  const certModal = showCert && detail?.certificate_code && (
+    <CertificateModal
+      name={userName || 'Étudiant XAFEARN'}
+      formation={detail.formation.title}
+      code={detail.certificate_code}
+      onClose={() => setShowCert(false)}
+      onShare={() => share(`J'ai terminé la formation « ${detail.formation.title} » sur XAFEARN 🎓 (certificat n° ${detail.certificate_code})`, 'https://xafearn.com')}
+    />
+  )
+
+  if (loading) {
+    return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-8 h-8 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" /></div>
+  }
+
+  if (!settings.enabled) {
+    return (
+      <main className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+        <p className="text-5xl mb-3">🎓</p>
+        <h1 className="text-xl font-black text-slate-900">Les formations sont indisponibles</h1>
+        <p className="text-sm text-slate-500 mt-1">Reviens un peu plus tard.</p>
+        <Link href="/dashboard" className="mt-6 px-6 py-3 bg-slate-900 text-white font-bold rounded-xl">Retour</Link>
+      </main>
+    )
+  }
+
   // ───────────── LECTEUR ─────────────
-  if (activeEpisode && activeSeries) {
-    const idx = episodes.findIndex((e) => e.id === activeEpisode.id)
-    const prevEp = idx > 0 ? episodes[idx - 1] : null
-    const nextEp = idx >= 0 && idx < episodes.length - 1 ? episodes[idx + 1] : null
-    const type = activeSeries.content_type
+  if (activeLesson && detail && content) {
+    const lessons = detail.lessons
+    const idx = lessons.findIndex((e) => e.id === activeLesson.id)
+    const prev = idx > 0 ? lessons[idx - 1] : null
+    const next = idx >= 0 && idx < lessons.length - 1 ? lessons[idx + 1] : null
+    const type = content.content_type
+    const done = detail.done_ids.includes(activeLesson.id)
     return (
       <main className="fixed inset-0 z-40 bg-black flex flex-col">
-        {noticeBanner}
-        {unlockSheet}
+        {noticeBanner}{buySheet}{certModal}
         <header className="px-3 pb-3 flex items-center gap-3 bg-black/80 shrink-0" style={topPad}>
-          <button onClick={goBack} aria-label="Retour aux épisodes" className="w-10 h-10 shrink-0 text-white bg-white/15 rounded-full flex items-center justify-center active:bg-white/25"><BackIcon /></button>
-          <div className="min-w-0">
-            <p className="text-[10px] text-sky-400 font-bold">ÉPISODE {activeEpisode.episode_number}</p>
-            <p className="text-sm text-white font-bold truncate">{activeEpisode.title}</p>
+          <button onClick={goBack} aria-label="Retour à la formation" className="w-10 h-10 shrink-0 text-white bg-white/15 rounded-full flex items-center justify-center active:bg-white/25"><BackIcon /></button>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] text-sky-400 font-bold">LEÇON {activeLesson.episode_number} / {lessons.length}</p>
+            <p className="text-sm text-white font-bold truncate">{activeLesson.title}</p>
           </div>
+          {done && <span className="text-[10px] font-black bg-emerald-500 text-white px-2 py-1 rounded-full">TERMINÉE</span>}
         </header>
 
         <div className="flex-1 min-h-0 flex items-center justify-center">
-          {type === 'video' && activeEpisode.content_media_url ? (
-            <video key={activeEpisode.id} src={activeEpisode.content_media_url} controls autoPlay playsInline controlsList="nodownload" className="w-full max-h-full object-contain" />
-          ) : type === 'image' && activeEpisode.content_media_url ? (
+          {type === 'video' && content.content_media_url ? (
+            <video key={activeLesson.id} src={content.content_media_url} controls autoPlay playsInline controlsList="nodownload" className="w-full max-h-full object-contain" />
+          ) : type === 'image' && content.content_media_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={activeEpisode.content_media_url} alt={activeEpisode.title} className="w-full max-h-full object-contain" />
+            <img src={content.content_media_url} alt={activeLesson.title} className="w-full max-h-full object-contain" />
           ) : (
             <div className="w-full h-full overflow-y-auto overscroll-contain px-5 py-6 bg-slate-950">
-              <p className="text-slate-100 text-[17px] leading-8 whitespace-pre-wrap break-words">{activeEpisode.content_text || 'Aucun contenu.'}</p>
+              <p className="text-slate-100 text-[17px] leading-8 whitespace-pre-wrap break-words">{content.content_text || 'Aucun contenu.'}</p>
             </div>
           )}
         </div>
 
-        <footer className="shrink-0 bg-black/80 px-3 pt-3 flex gap-3" style={bottomPad}>
-          <button onClick={() => prevEp && tapEpisode(prevEp)} disabled={!prevEp || busy} className="flex-1 py-3 rounded-xl bg-white/15 text-white text-sm font-bold disabled:opacity-30">← Précédent</button>
-          <button onClick={() => nextEp && tapEpisode(nextEp)} disabled={!nextEp || busy} className="flex-1 py-3 rounded-xl bg-sky-500 text-white text-sm font-bold disabled:opacity-30">
-            {nextEp && !isEpisodeUnlocked(nextEp) ? `Suivant 🔒 ${nextEp.price_in_coins}` : 'Suivant →'}
-          </button>
+        <footer className="shrink-0 bg-black/80 px-3 pt-3 space-y-2" style={bottomPad}>
+          {content.resource_url && (
+            <a href={content.resource_url} target="_blank" rel="noopener noreferrer" className="block text-center py-2.5 rounded-xl bg-amber-400/15 text-amber-300 text-sm font-bold border border-amber-400/30">📎 Ressource de la leçon</a>
+          )}
+          {!detail.is_owner && !done && (
+            <button onClick={markDone} disabled={busy} className="w-full py-3 rounded-xl bg-emerald-500 text-white text-sm font-black disabled:opacity-60 active:bg-emerald-600">{busy ? '…' : '✓ Marquer comme terminée'}</button>
+          )}
+          <div className="flex gap-3">
+            <button onClick={() => prev && tapLesson(prev)} disabled={!prev || contentLoading} className="flex-1 py-3 rounded-xl bg-white/15 text-white text-sm font-bold disabled:opacity-30">← Précédente</button>
+            <button onClick={() => next && tapLesson(next)} disabled={!next || contentLoading} className="flex-1 py-3 rounded-xl bg-sky-500 text-white text-sm font-bold disabled:opacity-30">
+              {next && !isUnlocked(next) ? `Suivante 🔒 ${next.price_in_coins}` : 'Suivante →'}
+            </button>
+          </div>
         </footer>
       </main>
     )
   }
 
-  // ───────────── FICHE SÉRIE ─────────────
-  if (activeSeries) {
+  // ───────────── FICHE FORMATION ─────────────
+  if (detail || detailLoading) {
+    const f = detail?.formation
+    const doneCount = detail ? detail.done_ids.length : 0
+    const total = detail ? detail.lessons.length : 0
+    const pct = total ? Math.round((doneCount / total) * 100) : 0
+    const canReview = !!detail && detail.reviews_enabled && !detail.is_owner && (detail.unlocked_ids.length > 0 || doneCount > 0)
+    const firstToResume = detail?.lessons.find((l) => isUnlocked(l) && !detail.done_ids.includes(l.id)) ?? detail?.lessons[0]
     return (
       <main className="fixed inset-0 z-40 bg-slate-50 flex flex-col">
-        {noticeBanner}
-        {unlockSheet}
+        {noticeBanner}{buySheet}{certModal}
         <header className="bg-white border-b px-3 pb-3 flex items-center gap-3 shrink-0" style={topPad}>
           <button onClick={goBack} aria-label="Retour" className="w-10 h-10 shrink-0 text-slate-600 bg-slate-100 rounded-full flex items-center justify-center active:bg-slate-200"><BackIcon /></button>
-          <h1 className="font-bold text-slate-900 flex-1 truncate">{activeSeries.title}</h1>
-          <button onClick={toggleFavorite} aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${isFavorite ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 text-slate-400'}`}>
-            <svg className="w-5 h-5" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
-          </button>
+          <h1 className="font-bold text-slate-900 flex-1 truncate">{f?.title ?? 'Chargement…'}</h1>
+          {detail && (
+            <>
+              <button onClick={shareFormation} aria-label="Partager" className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-slate-100 text-slate-600 active:bg-slate-200">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+              </button>
+              <button onClick={toggleFavorite} aria-label={detail.is_favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${detail.is_favorite ? 'bg-rose-100 text-rose-500' : 'bg-slate-100 text-slate-600'}`}>
+                <svg className="w-5 h-5" fill={detail.is_favorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+              </button>
+            </>
+          )}
         </header>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1.5rem)' }}>
-          <div className="max-w-md mx-auto p-4">
-            {activeSeries.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={activeSeries.cover_url} alt="" className="w-full aspect-video object-cover rounded-2xl mb-4 bg-slate-200" />
-            )}
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              {activeSeries.category && <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-700">{activeSeries.category}</span>}
-              {activeSeries.profiles?.full_name && <span className="text-xs text-slate-500">par {activeSeries.profiles.full_name}</span>}
-            </div>
-            {activeSeries.description && <p className="text-sm text-slate-600 leading-relaxed mb-6 whitespace-pre-line">{activeSeries.description}</p>}
+        <div className="flex-1 overflow-y-auto overscroll-contain" style={bottomPad}>
+          {detailLoading || !detail || !f ? (
+            <div className="flex justify-center py-16"><div className="w-8 h-8 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" /></div>
+          ) : (
+            <div className="p-4 space-y-5 max-w-lg mx-auto">
+              {f.moderation_status !== 'approved' || !f.is_published ? (
+                <p className="text-xs font-bold text-amber-800 bg-amber-100 border border-amber-200 rounded-xl px-3 py-2">Aperçu {detail.is_admin ? 'admin' : 'formateur'} : cette formation n&apos;est pas visible par les élèves ({f.moderation_status === 'approved' ? 'non publiée' : f.moderation_status}).</p>
+              ) : null}
 
-            <h3 className="font-bold text-slate-900 mb-3">Épisodes {!episodesLoading && `(${episodes.length})`}</h3>
-            {episodesLoading ? (
-              <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 bg-white border rounded-2xl animate-pulse" />)}</div>
-            ) : episodes.length === 0 ? (
-              <p className="text-center text-sm text-slate-400 py-8">Aucun épisode pour le moment.</p>
-            ) : (
-              <div className="space-y-2">
-                {episodes.map((ep) => {
-                  const unlocked = isEpisodeUnlocked(ep)
-                  return (
-                    <button key={ep.id} onClick={() => tapEpisode(ep)} disabled={busy} className="w-full text-left bg-white border rounded-2xl p-4 shadow-sm active:bg-slate-50 disabled:opacity-60">
-                      <div className="flex justify-between items-center gap-3">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 text-sm truncate">Ép. {ep.episode_number} · {ep.title}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{ep.is_free ? 'Gratuit' : unlocked ? 'Débloqué' : `${ep.price_in_coins} jetons`}</p>
+              {f.cover_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={f.cover_url} alt="" className="w-full aspect-video object-cover rounded-2xl bg-slate-200" />
+              )}
+
+              <div>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {f.category && <span className="text-[10px] font-black bg-sky-100 text-sky-700 px-2 py-1 rounded-full">{f.category}</span>}
+                  <span className="text-[10px] font-black bg-slate-200 text-slate-700 px-2 py-1 rounded-full">{levelLabel(f.level)}</span>
+                  <span className="text-[10px] font-black bg-slate-200 text-slate-700 px-2 py-1 rounded-full uppercase">{f.language}</span>
+                </div>
+                <h2 className="text-xl font-black text-slate-900 leading-tight">{f.title}</h2>
+                <p className="text-xs text-slate-500 mt-1">Par <b className="text-slate-700">{f.creator_name}</b></p>
+                <div className="flex items-center gap-3 mt-2 text-xs text-slate-600">
+                  <span className="flex items-center gap-1"><Stars value={f.rating_avg} /><b>{f.rating_count > 0 ? f.rating_avg.toFixed(1) : 'Nouveau'}</b>{f.rating_count > 0 && <span className="text-slate-400">({f.rating_count})</span>}</span>
+                  <span>👥 {fmtNum(f.students_count)} élève{f.students_count > 1 ? 's' : ''}</span>
+                  <span>📚 {total} leçon{total > 1 ? 's' : ''}</span>
+                </div>
+              </div>
+
+              {pct > 0 && (
+                <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                  <div className="flex justify-between text-xs font-bold text-slate-700 mb-2"><span>Ta progression</span><span>{doneCount}/{total} · {pct}%</span></div>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${pct}%` }} /></div>
+                </div>
+              )}
+
+              {detail.certificate_code && (
+                <button onClick={() => setShowCert(true)} className="w-full flex items-center gap-3 bg-gradient-to-r from-amber-100 to-amber-50 border border-amber-300 rounded-2xl p-4 text-left active:scale-[0.99] transition">
+                  <span className="text-3xl">🎓</span>
+                  <span className="flex-1"><span className="block font-black text-amber-900 text-sm">Voir mon certificat</span><span className="block text-[11px] text-amber-800">N° {detail.certificate_code}</span></span>
+                  <span className="text-amber-700">›</span>
+                </button>
+              )}
+
+              {firstToResume && !detail.is_owner && total > 0 && (
+                <button onClick={() => tapLesson(firstToResume)} disabled={contentLoading} className="w-full py-3.5 bg-sky-500 text-white font-black rounded-xl active:bg-sky-600 disabled:opacity-60">
+                  {doneCount > 0 ? `▶ Reprendre : leçon ${firstToResume.episode_number}` : `▶ Commencer : leçon ${firstToResume.episode_number}`}
+                </button>
+              )}
+
+              {detail.bundle.count > 0 && !detail.is_owner && (
+                <button onClick={() => setBuyTarget({ kind: 'bundle' })} className="w-full text-left bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl p-4 shadow-md active:scale-[0.99] transition">
+                  <p className="text-[11px] font-black opacity-90">OFFRE FORMATION COMPLÈTE · -{detail.bundle.discount_pct}%</p>
+                  <p className="mt-1 font-black text-lg">Tout débloquer : {fmtNum(detail.bundle.price)} jetons</p>
+                  <p className="text-xs opacity-90"><span className="line-through">{fmtNum(detail.bundle.full_price)}</span> · {detail.bundle.count} leçon{detail.bundle.count > 1 ? 's' : ''} restante{detail.bundle.count > 1 ? 's' : ''}</p>
+                </button>
+              )}
+
+              {f.description && (
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 mb-1.5">À propos</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">{f.description}</p>
+                </div>
+              )}
+              {splitLines(f.objectives).length > 0 && (
+                <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                  <h3 className="text-sm font-black text-slate-900 mb-2">Ce que tu vas apprendre</h3>
+                  <ul className="space-y-1.5">{splitLines(f.objectives).map((o) => <li key={o} className="flex gap-2 text-sm text-slate-700"><span className="text-emerald-500 font-black">✓</span><span>{o}</span></li>)}</ul>
+                </div>
+              )}
+              {f.requirements && (
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 mb-1.5">Pour qui ? Prérequis</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">{f.requirements}</p>
+                </div>
+              )}
+
+              <div>
+                <h3 className="text-sm font-black text-slate-900 mb-2">Programme · {total} leçon{total > 1 ? 's' : ''}</h3>
+                <div className="space-y-2">
+                  {detail.lessons.length === 0 && <p className="text-sm text-slate-500 bg-white border border-slate-200 rounded-xl p-4 text-center">Aucune leçon pour le moment.</p>}
+                  {detail.lessons.map((l) => {
+                    const unlocked = isUnlocked(l)
+                    const ldone = detail.done_ids.includes(l.id)
+                    return (
+                      <button key={l.id} onClick={() => tapLesson(l)} disabled={contentLoading} className="w-full flex items-center gap-3 bg-white border border-slate-200 rounded-xl p-3 text-left active:bg-slate-50 disabled:opacity-70">
+                        <span className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-black ${ldone ? 'bg-emerald-500 text-white' : unlocked ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}`}>{ldone ? '✓' : l.episode_number}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-bold text-slate-900 truncate">{l.title}</span>
+                          <span className="block text-[11px] text-slate-500 truncate">{[fmtDuration(l.duration_minutes), l.summary, l.has_resource ? '📎 ressource' : ''].filter(Boolean).join(' · ') || (l.is_free ? 'Aperçu gratuit' : '')}</span>
+                        </span>
+                        {l.is_free ? <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">GRATUIT</span>
+                          : unlocked ? <span className="text-[10px] font-black bg-sky-100 text-sky-700 px-2 py-1 rounded-full">DÉBLOQUÉE</span>
+                          : <span className="text-[11px] font-black text-slate-800 bg-amber-100 px-2 py-1 rounded-full">🔒 {fmtNum(l.price_in_coins)}</span>}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {detail.reviews_enabled && (
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 mb-2">Avis des élèves</h3>
+                  {canReview && (
+                    <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-3">
+                      <p className="text-xs font-bold text-slate-700 mb-2">{detail.my_review ? 'Modifier mon avis' : 'Donne ton avis'}</p>
+                      <StarInput value={rating} onChange={setRating} />
+                      <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} rows={3} placeholder="Ce que tu as aimé (optionnel)" className="w-full mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+                      <button onClick={sendReview} disabled={reviewBusy} className="w-full mt-2 py-3 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-60 active:scale-[0.99]">{reviewBusy ? 'Envoi…' : 'Publier mon avis'}</button>
+                    </div>
+                  )}
+                  {reviews.length === 0 ? (
+                    <p className="text-sm text-slate-500 bg-white border border-slate-200 rounded-xl p-4 text-center">Pas encore d&apos;avis. Sois le premier après ta première leçon !</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {reviews.map((r) => (
+                        <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-3">
+                          <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-800">{r.name}{r.mine && <span className="ml-1 text-sky-600">(toi)</span>}</span><Stars value={r.rating} size={12} /></div>
+                          {r.comment && <p className="text-sm text-slate-600 mt-1 break-words">{r.comment}</p>}
                         </div>
-                        <span className={`shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg ${unlocked ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{unlocked ? 'Lire' : '🔒 Débloquer'}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!detail.is_owner && (
+                <div className="flex justify-center pt-2"><ReportButton type="user" targetId={f.creator_id} /></div>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+    )
+  }
+
+  // ───────────── ACCUEIL : EXPLORER / MES FORMATIONS ─────────────
+  const categories = ['Tout', ...settings.categories]
+  const featured = category === 'Tout' && !level && !debounced && sort === 'popular' ? list.filter((s) => s.featured).slice(0, 6) : []
+  const gridList = featured.length > 0 ? list.filter((s) => !s.featured) : list
+
+  const card = (s: FormationCard) => (
+    <button key={s.id} onClick={() => void loadDetail(s.id, true)} className="text-left bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm active:scale-[0.98] transition flex flex-col">
+      <div className="relative aspect-[4/3] bg-gradient-to-br from-sky-100 to-indigo-100">
+        {s.cover_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={s.cover_url} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+        )}
+        <span className="absolute top-2 left-2 text-[9px] font-black bg-black/60 text-white px-2 py-0.5 rounded-full">{levelLabel(s.level)}</span>
+        {s.free_lessons > 0 && <span className="absolute bottom-2 left-2 text-[9px] font-black bg-emerald-500 text-white px-2 py-0.5 rounded-full">{s.free_lessons} gratuite{s.free_lessons > 1 ? 's' : ''}</span>}
+      </div>
+      <div className="p-3 flex-1 flex flex-col">
+        <p className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">{s.title}</p>
+        <p className="text-[11px] text-slate-500 mt-0.5 truncate">{s.creator_name}</p>
+        <div className="flex items-center gap-1 mt-1.5 text-[11px] text-slate-600">
+          <Stars value={s.rating_avg} size={11} />
+          <span className="font-bold">{s.rating_count > 0 ? s.rating_avg.toFixed(1) : 'Nouveau'}</span>
+        </div>
+        <div className="mt-auto pt-2 flex items-center justify-between text-[11px]">
+          <span className="text-slate-500">👥 {fmtNum(s.students_count)}</span>
+          <span className="font-black text-slate-900">{s.min_price ? `dès ${fmtNum(s.min_price)} 🪙` : 'Gratuit'}</span>
+        </div>
+      </div>
+    </button>
+  )
+
+  return (
+    <main className="min-h-screen bg-slate-50 pb-10">
+      {noticeBanner}
+      <header className="bg-white border-b border-slate-200 px-3 pb-3 sticky top-0 z-30" style={topPad}>
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard" aria-label="Retour" className="w-10 h-10 shrink-0 text-slate-600 bg-slate-100 rounded-full flex items-center justify-center active:bg-slate-200"><BackIcon /></Link>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg font-black text-slate-900 leading-tight truncate">{settings.title}</h1>
+            <p className="text-[11px] text-slate-500 truncate">{settings.subtitle}</p>
+          </div>
+          <Link href="/dashboard/jetons/acheter" className="shrink-0 text-xs font-black bg-amber-100 text-amber-800 px-3 py-2 rounded-full">🪙 {fmtNum(coins)}</Link>
+        </div>
+        <div className="flex gap-2 mt-3">
+          {([['explore', 'Explorer'], ['mine', 'Mes formations']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} className={`flex-1 py-2 rounded-xl text-sm font-bold transition ${tab === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{label}</button>
+          ))}
+        </div>
+      </header>
+
+      <div className="px-4 pt-4 max-w-lg mx-auto space-y-4">
+        {tab === 'explore' ? (
+          <>
+            <Link href="/dashboard/studio" className="flex items-center gap-3 bg-gradient-to-r from-indigo-600 to-sky-500 text-white rounded-2xl p-4 shadow-md active:scale-[0.99] transition">
+              <span className="text-3xl">🎤</span>
+              <span className="flex-1"><span className="block font-black text-sm">Vends ta formation sur XAFEARN</span><span className="block text-[11px] opacity-90">Leçon par leçon, encaisse en jetons</span></span>
+              <span className="text-lg">›</span>
+            </Link>
+
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une formation…" className="w-full p-3 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+
+            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1" style={{ scrollbarWidth: 'none' }}>
+              {categories.map((c) => (
+                <button key={c} onClick={() => setCategory(c)} className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold border transition ${category === c ? 'bg-sky-500 text-white border-sky-500' : 'bg-white text-slate-600 border-slate-200'}`}>{c}</button>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <select value={level} onChange={(e) => setLevel(e.target.value)} className="flex-1 p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                <option value="">Tous niveaux</option>
+                {LEVELS.filter((l) => l.key !== 'tous').map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
+              </select>
+              <select value={sort} onChange={(e) => setSort(e.target.value)} className="flex-1 p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </div>
+
+            {featured.length > 0 && (
+              <div>
+                <h2 className="text-sm font-black text-slate-900 mb-2">⭐ En vedette</h2>
+                <div className="flex gap-3 overflow-x-auto -mx-4 px-4 pb-2" style={{ scrollbarWidth: 'none' }}>
+                  {featured.map((s) => (
+                    <button key={s.id} onClick={() => void loadDetail(s.id, true)} className="relative shrink-0 w-64 aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-500 to-sky-500 text-left active:scale-[0.98] transition">
+                      {s.cover_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={s.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <div className="absolute bottom-0 p-3">
+                        <p className="text-white font-black text-sm leading-snug line-clamp-2">{s.title}</p>
+                        <p className="text-white/80 text-[11px] mt-0.5">{s.creator_name} · ⭐ {s.rating_count > 0 ? s.rating_avg.toFixed(1) : 'Nouveau'}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {listLoading ? (
+              <div className="flex justify-center py-10"><div className="w-7 h-7 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" /></div>
+            ) : gridList.length === 0 && featured.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">
+                <p className="text-4xl mb-2">🔎</p>
+                <p className="font-bold text-slate-700">Aucune formation trouvée</p>
+                <p className="text-xs mt-1">Essaie une autre catégorie ou un autre mot.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">{gridList.map(card)}</div>
+            )}
+          </>
+        ) : (
+          <>
+            {mine.length === 0 ? (
+              <div className="text-center py-14 text-slate-500">
+                <p className="text-5xl mb-2">🎒</p>
+                <p className="font-bold text-slate-700">Tu ne suis aucune formation</p>
+                <p className="text-xs mt-1 mb-4">Débloque une leçon pour commencer.</p>
+                <button onClick={() => setTab('explore')} className="px-5 py-2.5 bg-sky-500 text-white text-sm font-bold rounded-xl">Explorer</button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {mine.map((c) => {
+                  const pct = c.total ? Math.round((c.done / c.total) * 100) : 0
+                  return (
+                    <button key={c.id} onClick={() => void loadDetail(c.id, true)} className="w-full flex gap-3 bg-white border border-slate-200 rounded-2xl p-3 text-left active:bg-slate-50">
+                      <div className="relative w-20 h-20 shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-sky-100 to-indigo-100">
+                        {c.cover_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={c.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">{c.title}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{c.creator_name}</p>
+                        <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${pct >= 100 ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} /></div>
+                        <p className="text-[11px] font-bold text-slate-600 mt-1">{c.certificate_code ? '🎓 Certificat obtenu' : `${c.done}/${c.total} leçons · ${pct}%`}</p>
                       </div>
                     </button>
                   )
                 })}
               </div>
             )}
-          </div>
-        </div>
-      </main>
-    )
-  }
-
-  // ───────────── GRILLE ─────────────
-  return (
-    <main className="fixed inset-0 z-40 bg-slate-50 flex flex-col">
-      {noticeBanner}
-      <header className="bg-white border-b px-3 pb-3 shrink-0" style={topPad}>
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard" aria-label="Retour" className="w-10 h-10 shrink-0 text-slate-600 bg-slate-100 rounded-full flex items-center justify-center active:bg-slate-200"><BackIcon /></Link>
-          <h1 className="font-bold text-slate-900 text-lg flex-1">Séries</h1>
-          {profile && <span className="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-full">🪙 {profile.coins_balance ?? 0}</span>}
-        </div>
-        <input type="search" placeholder="Rechercher une série…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full h-11 mt-3 px-4 bg-slate-50 border border-slate-200 rounded-full text-base outline-none focus:border-sky-400" />
-        <div className="flex overflow-x-auto gap-2 mt-3 -mx-3 px-3 no-scrollbar">
-          {CATEGORIES.map((c) => (
-            <button key={c} onClick={() => setCategory(c)} className={`shrink-0 whitespace-nowrap px-4 h-9 rounded-full text-xs font-bold ${category === c ? 'bg-slate-900 text-white' : 'bg-white border text-slate-600'}`}>{c}</button>
-          ))}
-        </div>
-      </header>
-
-      <div className="flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1rem)' }}>
-        <div className="max-w-md mx-auto p-3">
-          {loading ? (
-            <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="aspect-[3/4] bg-slate-200 rounded-2xl animate-pulse" />)}</div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center mt-16 px-6">
-              <p className="text-4xl mb-3">🎬</p>
-              <p className="text-slate-700 font-semibold">{series.length === 0 ? 'Aucune série pour le moment' : 'Aucun résultat'}</p>
-              {(search || category !== 'Tout') && <button onClick={() => { setSearch(''); setCategory('Tout') }} className="mt-4 px-5 py-3 bg-slate-900 text-white font-bold rounded-xl text-sm">Réinitialiser les filtres</button>}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {filtered.map((s) => (
-                <button key={s.id} onClick={() => openSeries(s)} className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-gradient-to-br from-sky-500 to-indigo-700 text-left shadow-sm active:scale-[0.97] transition">
-                  {s.cover_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.cover_url} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-                  ) : (
-                    <span className="absolute inset-0 flex items-center justify-center text-5xl font-black text-white/40">{s.title?.charAt(0)}</span>
-                  )}
-                  <span className="absolute inset-x-0 bottom-0 p-3 pt-10 bg-gradient-to-t from-black/85 to-transparent">
-                    <span className="block text-white text-[13px] font-bold leading-tight line-clamp-2">{s.title}</span>
-                    {s.category && <span className="block text-[10px] text-white/70 mt-0.5">{s.category}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </main>
   )

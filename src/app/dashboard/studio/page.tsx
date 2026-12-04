@@ -1,102 +1,98 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import Toast from '@/components/Toast'
+import { Stars } from '@/components/formations/Stars'
+import {
+  DEFAULT_SETTINGS, LEVELS, CONTENT_TYPES, STATUS_LABELS, fmtNum,
+  type FormationSettings,
+} from '@/lib/formations'
 
-// Liste des catégories disponibles
-const CATEGORIES = ['Romance', 'Action', 'Thriller', 'Fantastique', 'Science-Fiction', 'Drame', 'Comédie', 'Horreur', 'Aventure', 'Général']
+type Dash = {
+  totals: { net: number; sales: number; last30_net: number; students: number; views: number; lessons: number }
+  formations: {
+    id: string; title: string; cover_url: string | null; content_type: string | null; category: string | null
+    is_published: boolean; moderation_status: string; rejection_reason: string | null
+    students_count: number; sales_count: number; total_earnings: number; rating_avg: number; rating_count: number; lessons: number
+  }[]
+  recent: { at: string; title: string; net: number; kind: string }[]
+}
+
+const input = 'w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500'
+const lab = 'block text-xs font-bold text-slate-500 uppercase mb-1.5'
 
 export default function StudioPage() {
-  const supabase = createClient()
+  const [supabase] = useState(() => createClient())
   const router = useRouter()
   const [loading, setLoading] = useState(true)
-  const [profile, setProfile] = useState<any>(null)
-  const [series, setSeries] = useState<any[]>([])
-  const [stats, setStats] = useState({ totalViews: 0, totalEarnings: 0, totalEpisodes: 0 })
-  const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' } | null>(null)
+  const [userId, setUserId] = useState('')
+  const [dash, setDash] = useState<Dash | null>(null)
+  const [settings, setSettings] = useState<FormationSettings>(DEFAULT_SETTINGS)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
 
-  // Formulaire de création
-  const [newTitle, setNewTitle] = useState('')
-  const [newDescription, setNewDescription] = useState('')
-  const [newType, setNewType] = useState<'text' | 'image' | 'video'>('text')
-  const [newCategory, setNewCategory] = useState('Général')
-  const [newCover, setNewCover] = useState<File | null>(null)
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [objectives, setObjectives] = useState('')
+  const [requirements, setRequirements] = useState('')
+  const [type, setType] = useState<'text' | 'image' | 'video'>('video')
+  const [category, setCategory] = useState('')
+  const [level, setLevel] = useState('debutant')
+  const [language, setLanguage] = useState('fr')
+  const [cover, setCover] = useState<File | null>(null)
   const [isCreating, setIsCreating] = useState(false)
 
-  useEffect(() => {
-    load()
-  }, [])
-
-  async function load() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return router.push('/login')
-
-    const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).single()
-    if (!prof) return router.push('/login')
-    setProfile(prof)
-
-    const { data: seriesData } = await supabase.from('series').select('*').eq('creator_id', user.id).order('created_at', { ascending: false })
-    setSeries(seriesData || [])
-
-    if (seriesData && seriesData.length > 0) {
-      const totalEarnings = seriesData.reduce((acc, s) => acc + (s.total_earnings || 0), 0)
-      const seriesIds = seriesData.map(s => s.id)
-      const { data: episodesData } = await supabase.from('episodes').select('id, views_count').in('series_id', seriesIds)
-      
-      const totalEpisodes = episodesData?.length || 0
-      const totalViews = episodesData?.reduce((acc, e) => acc + (e.views_count || 0), 0) || 0
-
-      setStats({ totalEarnings, totalEpisodes, totalViews })
-    }
-
-    setLoading(false)
-  }
-
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToast({ message: msg, type })
+  const showToast = (message: string, t: 'success' | 'error' = 'success') => {
+    setToast({ message, type: t })
     setTimeout(() => setToast(null), 3000)
   }
 
-  const handleCreateSeries = async (e: React.FormEvent) => {
+  const load = useCallback(async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return router.push('/login')
+    setUserId(user.id)
+    const [d, st] = await Promise.all([supabase.rpc('creator_dashboard'), supabase.rpc('get_formation_settings')])
+    if (d.data?.success) setDash(d.data as Dash)
+    if (st.data) {
+      const s = { ...DEFAULT_SETTINGS, ...(st.data as FormationSettings) }
+      setSettings(s)
+      setCategory((c) => c || s.categories[s.categories.length - 1] || 'Général')
+    }
+    setLoading(false)
+  }, [supabase, router])
+
+  useEffect(() => { void load() }, [load])
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTitle.trim()) return showToast('Le titre est requis.', 'error')
-    if (!profile) return
-
+    if (!title.trim()) return showToast('Le titre est requis.', 'error')
+    if (!description.trim()) return showToast('Décris ta formation en quelques phrases.', 'error')
     setIsCreating(true)
-    let coverUrl = null
-
     try {
-      if (newCover) {
-        const fileExt = newCover.name.split('.').pop()
-        const fileName = `cover-${profile.id}-${Date.now()}.${fileExt}`
-        const { error: upErr } = await supabase.storage.from('campaign-images').upload(fileName, newCover)
+      let coverUrl: string | null = null
+      if (cover) {
+        const ext = cover.name.split('.').pop()
+        const fileName = `cover-${userId}-${Date.now()}.${ext}`
+        const { error: upErr } = await supabase.storage.from('campaign-images').upload(fileName, cover)
         if (upErr) throw new Error('Erreur upload couverture : ' + upErr.message)
-        const { data } = supabase.storage.from('campaign-images').getPublicUrl(fileName)
-        coverUrl = data.publicUrl
+        coverUrl = supabase.storage.from('campaign-images').getPublicUrl(fileName).data.publicUrl
       }
-
-      const { error } = await supabase.from('series').insert({
-        creator_id: profile.id,
-        title: newTitle,
-        description: newDescription,
-        content_type: newType,
-        category: newCategory,
-        cover_url: coverUrl,
-        is_published: false
-      })
-
+      const { data, error } = await supabase.from('series').insert({
+        creator_id: userId, title: title.trim(), description: description.trim(), content_type: type, category,
+        level, language, objectives: objectives.trim() || null, requirements: requirements.trim() || null,
+        cover_url: coverUrl, is_published: false,
+      }).select('id').single()
       if (error) throw error
-
-      showToast('Série créée ! Ajoute ton premier épisode.', 'success')
+      showToast('Formation créée ! Ajoute ta première leçon.')
       setIsCreateOpen(false)
-      setNewTitle(''); setNewDescription(''); setNewCover(null); setNewType('text'); setNewCategory('Général')
-      load()
+      setTitle(''); setDescription(''); setObjectives(''); setRequirements(''); setCover(null)
+      if (data?.id) router.push(`/dashboard/studio/${data.id}`)
+      else void load()
     } catch (err: any) {
-      showToast(err.message, 'error')
+      showToast(err.message || 'Création impossible.', 'error')
     } finally {
       setIsCreating(false)
     }
@@ -104,133 +100,166 @@ export default function StudioPage() {
 
   if (loading) return <div className="text-center py-20 text-slate-500">Chargement...</div>
 
+  const t = dash?.totals
+  const list = dash?.formations ?? []
+
   return (
     <main className="min-h-dvh bg-slate-50 pb-24">
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-      
-      <header className="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-50 flex justify-between items-center">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard" className="text-slate-500 hover:text-slate-900 bg-slate-100 p-2 rounded-full">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
-          </Link>
-          <h1 className="text-lg font-black text-slate-900">Mon Studio</h1>
+
+      <header className="bg-white border-b border-slate-200 px-4 py-4 sticky top-0 z-50 flex justify-between items-center" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 1rem)' }}>
+        <div className="flex items-center gap-3">
+          <Link href="/series" className="text-slate-500 bg-slate-100 p-2 rounded-full"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg></Link>
+          <h1 className="text-lg font-black text-slate-900">Studio formateur</h1>
         </div>
-        <button onClick={() => setIsCreateOpen(true)} className="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl transition shadow-sm">
-          + Nouvelle série
-        </button>
+        <button onClick={() => setIsCreateOpen(true)} className="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl transition shadow-sm">+ Nouvelle formation</button>
       </header>
 
-      <div className="p-4 md:p-8 max-w-4xl mx-auto mt-4">
-        
-        <div className="grid grid-cols-3 gap-3 mb-8">
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm flex flex-col items-center justify-center text-center">
-            <div className="w-10 h-10 bg-sky-50 text-sky-500 rounded-full flex items-center justify-center mb-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-            </div>
-            <p className="text-2xl font-black text-slate-900">{stats.totalViews}</p>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">Vues totales</p>
-          </div>
-          
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm flex flex-col items-center justify-center text-center">
-            <div className="w-10 h-10 bg-purple-50 text-purple-500 rounded-full flex items-center justify-center mb-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-            </div>
-            <p className="text-2xl font-black text-slate-900">{stats.totalEpisodes}</p>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">Épisodes</p>
-          </div>
-
-          <div className="bg-gradient-to-br from-amber-400 to-orange-500 p-4 rounded-2xl shadow-md flex flex-col items-center justify-center text-center text-white">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center mb-2">
-              <span className="text-lg">🪙</span>
-            </div>
-            <p className="text-2xl font-black">{stats.totalEarnings.toLocaleString('fr-FR')}</p>
-            <p className="text-[10px] font-bold text-amber-100 uppercase tracking-wider mt-1">Gains totaux</p>
-          </div>
+      <div className="p-4 max-w-2xl mx-auto mt-2 space-y-5">
+        <div className="bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl p-5 text-white shadow-md">
+          <p className="text-[11px] font-bold text-amber-100 uppercase tracking-wider">Tes gains nets</p>
+          <p className="text-4xl font-black mt-1">🪙 {fmtNum(t?.net ?? 0)}</p>
+          <p className="text-xs text-amber-100 mt-1">+{fmtNum(t?.last30_net ?? 0)} ces 30 derniers jours · commission XAFEARN : {settings.commission_pct}%</p>
         </div>
 
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-slate-900">Mes Séries</h2>
-          <span className="text-xs font-bold text-slate-400">{series.length} série(s)</span>
+        <div className="grid grid-cols-4 gap-2">
+          {[
+            { l: 'Élèves', v: t?.students ?? 0, i: '👥' },
+            { l: 'Ventes', v: t?.sales ?? 0, i: '🛒' },
+            { l: 'Leçons', v: t?.lessons ?? 0, i: '📚' },
+            { l: 'Vues', v: t?.views ?? 0, i: '👁️' },
+          ].map((x) => (
+            <div key={x.l} className="bg-white border border-slate-200 rounded-2xl py-3 text-center shadow-sm">
+              <p className="text-base">{x.i}</p>
+              <p className="text-lg font-black text-slate-900 leading-tight">{fmtNum(x.v)}</p>
+              <p className="text-[9px] font-bold text-slate-500 uppercase">{x.l}</p>
+            </div>
+          ))}
         </div>
 
-        {series.length === 0 ? (
-          <div className="bg-white border border-slate-200 p-8 rounded-3xl text-center shadow-sm">
-            <div className="text-5xl mb-4">🎬</div>
-            <h3 className="font-bold text-lg text-slate-900 mb-2">Tu n'as pas encore de série</h3>
-            <p className="text-sm text-slate-500 mb-6">Crée ta première histoire et commence à gagner de l'argent.</p>
-            <button onClick={() => setIsCreateOpen(true)} className="px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl transition">
-              Créer ma série
-            </button>
+        {settings.require_approval && (
+          <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">ℹ️ Chaque formation est vérifiée par l&apos;équipe avant d&apos;apparaître dans la boutique. Tu es notifié dès qu&apos;elle est validée.</p>
+        )}
+
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold text-slate-900">Mes formations</h2>
+            <span className="text-xs font-bold text-slate-400">{list.length}</span>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {series.map((s: any) => (
-              <Link key={s.id} href={`/dashboard/studio/${s.id}`} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm hover:shadow-lg hover:border-sky-300 transition group flex gap-4 items-center">
-                {s.cover_url ? (
-                  <img src={s.cover_url} className="w-16 h-20 rounded-xl object-cover shadow-sm bg-slate-100" alt={s.title} />
-                ) : (
-                  <div className="w-16 h-20 bg-slate-100 rounded-xl flex items-center justify-center text-2xl">📖</div>
-                )}
-                <div className="flex-1">
-                  <h3 className="font-bold text-slate-900 group-hover:text-sky-600 transition">{s.title}</h3>
-                  <p className="text-xs text-slate-500 capitalize mb-2">{s.content_type} • {s.is_published ? '🟢 Publiée' : '🟡 Brouillon'}</p>
-                  <div className="flex items-center gap-3">
-                    <p className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">🪙 {s.total_earnings || 0}</p>
-                    <p className="text-[10px] font-bold text-sky-600 uppercase">Gérer →</p>
+
+          {list.length === 0 ? (
+            <div className="bg-white border border-slate-200 p-8 rounded-3xl text-center shadow-sm">
+              <div className="text-5xl mb-3">🎓</div>
+              <h3 className="font-bold text-lg text-slate-900 mb-2">Vends ta première formation</h3>
+              <p className="text-sm text-slate-500 mb-5">Au lieu de la vendre une seule fois ailleurs, découpe-la en leçons et encaisse à chaque leçon débloquée.</p>
+              <button onClick={() => setIsCreateOpen(true)} className="px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl transition">Créer ma formation</button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {list.map((s) => {
+                const st = STATUS_LABELS[s.moderation_status] ?? STATUS_LABELS.approved
+                return (
+                  <Link key={s.id} href={`/dashboard/studio/${s.id}`} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm active:bg-slate-50 transition flex gap-3 items-center">
+                    {s.cover_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.cover_url} className="w-16 h-20 rounded-xl object-cover bg-slate-100" alt={s.title} />
+                    ) : (
+                      <div className="w-16 h-20 bg-slate-100 rounded-xl flex items-center justify-center text-2xl">🎓</div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-slate-900 truncate">{s.title}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${s.is_published ? st.cls : 'bg-slate-100 text-slate-600'}`}>{s.is_published ? st.label : 'Brouillon'}</span>
+                        <span className="text-[10px] text-slate-500">{s.lessons} leçon{s.lessons > 1 ? 's' : ''}</span>
+                        {s.rating_count > 0 && <span className="flex items-center gap-1 text-[10px] text-slate-600"><Stars value={s.rating_avg} size={10} />{s.rating_avg.toFixed(1)}</span>}
+                      </div>
+                      {s.moderation_status === 'rejected' && s.rejection_reason && <p className="text-[11px] text-rose-600 mt-1 line-clamp-2">Refusée : {s.rejection_reason}</p>}
+                      <div className="flex items-center gap-3 mt-1.5">
+                        <p className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">🪙 {fmtNum(s.total_earnings)}</p>
+                        <p className="text-[11px] text-slate-500">👥 {s.students_count} · 🛒 {s.sales_count}</p>
+                      </div>
+                    </div>
+                    <span className="text-slate-300 text-xl">›</span>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {(dash?.recent.length ?? 0) > 0 && (
+          <div>
+            <h2 className="font-bold text-slate-900 mb-3">Dernières ventes</h2>
+            <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
+              {dash!.recent.map((r, i) => (
+                <div key={i} className="flex items-center justify-between p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800 truncate">{r.title}</p>
+                    <p className="text-[11px] text-slate-500">{r.kind === 'bundle' ? 'Formation complète' : 'Leçon'} · {new Date(r.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</p>
                   </div>
+                  <span className="text-sm font-black text-emerald-600">+{fmtNum(r.net)}</span>
                 </div>
-              </Link>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Modal de création */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="font-bold text-lg mb-4">Créer une nouvelle série</h2>
-            <form onSubmit={handleCreateSeries} className="space-y-4">
-              <input type="text" required placeholder="Titre de la série" value={newTitle} onChange={e => setNewTitle(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
-              <textarea placeholder="Résumé de l'histoire..." value={newDescription} onChange={e => setNewDescription(e.target.value)} rows={3} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-sky-500" />
-              
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 max-h-[92vh] overflow-y-auto">
+            <h2 className="font-bold text-lg mb-4">Créer une formation</h2>
+            <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-2">Type de contenu</p>
+                <label className={lab}>Titre</label>
+                <input type="text" required maxLength={80} placeholder="Ex : Vendre sur Facebook en partant de zéro" value={title} onChange={(e) => setTitle(e.target.value)} className={input} />
+              </div>
+              <div>
+                <label className={lab}>Description</label>
+                <textarea required placeholder="À qui s'adresse cette formation et ce qu'elle apporte…" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className={`${input} resize-none`} />
+              </div>
+              <div>
+                <label className={lab}>Ce que l&apos;élève va apprendre <span className="normal-case font-normal">(une idée par ligne)</span></label>
+                <textarea placeholder={'Créer une page professionnelle\nPublier des annonces qui vendent\nGérer ses clients'} value={objectives} onChange={(e) => setObjectives(e.target.value)} rows={4} className={`${input} resize-none`} />
+              </div>
+              <div>
+                <label className={lab}>Pour qui ? Prérequis <span className="normal-case font-normal">(optionnel)</span></label>
+                <input type="text" placeholder="Ex : aucun, juste un téléphone" value={requirements} onChange={(e) => setRequirements(e.target.value)} className={input} />
+              </div>
+              <div>
+                <label className={lab}>Format des leçons</label>
                 <div className="flex gap-2">
-                  {['text', 'image', 'video'].map((type) => (
-                    <button key={type} type="button" onClick={() => setNewType(type as any)} className={`flex-1 py-2 rounded-lg text-xs font-bold capitalize transition ${newType === type ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                      {type === 'text' ? '📝 Texte' : type === 'image' ? '🖼️ Image' : '🎥 Vidéo'}
-                    </button>
+                  {CONTENT_TYPES.map((c) => (
+                    <button key={c.key} type="button" onClick={() => setType(c.key as 'text' | 'image' | 'video')} className={`flex-1 py-2.5 rounded-lg text-xs font-bold transition ${type === c.key ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-100 text-slate-600'}`}>{c.icon} {c.label.split(' ')[0]}</button>
                   ))}
                 </div>
               </div>
-
-              {/* 🚀 NOUVEAU : Choix de la catégorie */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lab}>Catégorie</label>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)} className={input}>{settings.categories.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                </div>
+                <div>
+                  <label className={lab}>Niveau</label>
+                  <select value={level} onChange={(e) => setLevel(e.target.value)} className={input}>{LEVELS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select>
+                </div>
+              </div>
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-2">Catégorie</p>
-                <select 
-                  value={newCategory} 
-                  onChange={e => setNewCategory(e.target.value)}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                >
-                  {CATEGORIES.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
+                <label className={lab}>Langue</label>
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} className={input}>
+                  <option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="pt">Português</option><option value="es">Español</option>
                 </select>
               </div>
-
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-2">Couverture (Optionnel)</p>
+                <label className={lab}>Couverture (recommandé)</label>
                 <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-xl p-3 text-center transition">
-                  <input type="file" accept="image/*" onChange={e => setNewCover(e.target.files?.[0] || null)} className="w-full text-xs text-slate-500" />
+                  <input type="file" accept="image/*" onChange={(e) => setCover(e.target.files?.[0] || null)} className="w-full text-xs text-slate-500" />
                 </div>
               </div>
-
-              <div className="flex gap-2 pt-2">
-                <button type="button" onClick={() => setIsCreateOpen(false)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition">Annuler</button>
-                <button type="submit" disabled={isCreating} className="flex-1 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl text-sm transition disabled:opacity-50">
-                  {isCreating ? 'Création...' : 'Créer la série'}
-                </button>
+              <p className="text-[11px] text-slate-500 leading-relaxed">Les {settings.free_lessons} premières leçons sont gratuites (aperçu). Les suivantes se vendent entre {settings.min_price} et {settings.max_price} jetons. Tu reçois {100 - settings.commission_pct}% de chaque vente.</p>
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => setIsCreateOpen(false)} className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm">Annuler</button>
+                <button type="submit" disabled={isCreating} className="flex-1 py-3 bg-sky-500 text-white font-bold rounded-xl text-sm disabled:opacity-50">{isCreating ? 'Création...' : 'Créer'}</button>
               </div>
             </form>
           </div>
