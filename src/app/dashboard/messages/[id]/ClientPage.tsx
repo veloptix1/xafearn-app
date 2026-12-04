@@ -68,7 +68,7 @@ export default function ChatClient() {
       const { data: prof } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
       setProfile(prof)
 
-      const { data: conv } = await supabase.from('conversations').select('*, user1:user1_id(*), user2:user2_id(*)').eq('id', conversationId).single()
+      const { data: conv } = await supabase.from('conversations').select('*, user1:user1_id(id, full_name), user2:user2_id(id, full_name)').eq('id', conversationId).single()
       if (conv) {
         if (conv.is_group) {
           setIsGroup(true)
