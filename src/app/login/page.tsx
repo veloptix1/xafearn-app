@@ -22,7 +22,7 @@ export default function LoginPage() {
     // 🛡️ VALIDATIONS
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) return setError('Format d\'email invalide.')
-    if (password.length < 6) return setError('Mot de passe trop court.')
+    if (password.length < 8) return setError('Mot de passe incorrect.')
 
     setLoading(true)
     
@@ -32,12 +32,15 @@ export default function LoginPage() {
     })
     
     if (error) {
-      if (error.message.includes('Invalid login credentials')) {
+      const m = error.message.toLowerCase()
+      if (m.includes('invalid login credentials')) {
         setError('Email ou mot de passe incorrect.')
-      } else if (error.message.includes('Email not confirmed')) {
-        setError('Confirme ton email avant de te connecter.')
+      } else if (m.includes('email not confirmed')) {
+        setError('Confirme ton email avant de te connecter (vérifie aussi tes spams).')
+      } else if (m.includes('rate') || m.includes('too many') || m.includes('seconds')) {
+        setError('Trop de tentatives. Patiente quelques minutes avant de réessayer.')
       } else {
-        setError(error.message)
+        setError('Connexion impossible pour le moment. Réessaie.')
       }
       setLoading(false)
       return

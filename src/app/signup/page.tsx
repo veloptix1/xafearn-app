@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
 
+const MOTS_INTERDITS = ['password', 'motdepasse', 'azerty', 'xafearn', '12345678', '11111111', '00000000', 'qwerty']
+
 const paysAfrique = [
   { code: 'CM', nom: 'Cameroun', indicatif: '+237' },
   { code: 'CI', nom: "Côte d'Ivoire", indicatif: '+225' },
@@ -46,9 +48,12 @@ export default function SignupPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) return setError('Format d\'email invalide.')
     
-    if (password.length < 6) return setError('Le mot de passe doit faire au moins 6 caractères.')
+    if (password.length < 8) return setError('Le mot de passe doit faire au moins 8 caractères.')
     if (!/[A-Z]/.test(password)) return setError('Ajoute au moins une majuscule dans le mot de passe.')
+    if (!/[a-z]/.test(password)) return setError('Ajoute au moins une minuscule dans le mot de passe.')
     if (!/[0-9]/.test(password)) return setError('Ajoute au moins un chiffre dans le mot de passe.')
+    if (MOTS_INTERDITS.some((m) => password.toLowerCase().includes(m))) return setError('Ce mot de passe est trop courant. Choisis-en un autre.')
+    if (email.split('@')[0].length >= 4 && password.toLowerCase().includes(email.split('@')[0].toLowerCase())) return setError('Le mot de passe ne doit pas contenir ton adresse e-mail.')
     
     if (!fullName.trim() || fullName.trim().length < 2) return setError('Nom complet invalide.')
     if (!/^[0-9]{6,15}$/.test(phone.replace(/\s/g, ''))) return setError('Numéro de téléphone invalide.')
@@ -71,7 +76,10 @@ export default function SignupPage() {
     })
 
     if (error) {
-      setError(error.message)
+      // Message neutre : on ne révèle jamais si un compte existe déjà
+      const m = error.message.toLowerCase()
+      if (m.includes('rate') || m.includes('too many') || m.includes('seconds')) setError('Trop de tentatives. Réessaie dans quelques minutes.')
+      else setError('Inscription impossible pour le moment. Si tu as déjà un compte, connecte-toi ou réinitialise ton mot de passe.')
       setLoading(false)
       return
     }
@@ -142,13 +150,14 @@ export default function SignupPage() {
 
             <div>
               <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Mot de passe</label>
-              <input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm" />
+              <input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm" />
               <div className="bg-sky-50 border border-sky-100 p-2 rounded-lg mt-2">
                 <p className="text-[9px] text-sky-800 font-bold uppercase tracking-wider mb-1">Règles :</p>
                 <ul className="text-[9px] text-sky-700 space-y-0.5 list-disc pl-3">
-                  <li>6 caractères minimum</li>
+                  <li>8 caractères minimum</li>
                   <li>Au moins 1 majuscule</li>
-                  <li>Au moins 1 chiffre</li>
+                  <li>Au moins 1 minuscule et 1 chiffre</li>
+                  <li>Pas un mot de passe courant, ni ton e-mail</li>
                 </ul>
               </div>
             </div>

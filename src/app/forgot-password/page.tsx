@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { SITE_URL } from '@/lib/config'
 
 export default function ForgotPasswordPage() {
   const supabase = createClient()
@@ -15,12 +16,13 @@ export default function ForgotPasswordPage() {
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${SITE_URL}/reset-password`,
     })
 
-    if (error) {
-      setError(error.message)
+    // Même message dans tous les cas : on ne dit pas si l'e-mail existe
+    if (error && /rate|too many|seconds/i.test(error.message)) {
+      setError('Trop de demandes. Réessaie dans quelques minutes.')
     } else {
       setSuccess(true)
     }
