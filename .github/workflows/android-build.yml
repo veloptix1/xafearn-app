@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publier comme version officielle (sinon : pré-version de test)'
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -62,6 +67,7 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Accept Android licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
@@ -108,11 +114,14 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          if [ "$SIGNED" = "true" ]; then
-            ./gradlew clean assembleRelease
-          else
-            ./gradlew clean assembleDebug
-          fi
+          if [ "$SIGNED" = "true" ]; then TASK=assembleRelease; else TASK=assembleDebug; fi
+          # Maven Central limite parfois les téléchargements (erreur 429) : on réessaie jusqu'à 3 fois
+          for i in 1 2 3; do
+            if ./gradlew clean $TASK; then exit 0; fi
+            echo "Échec (tentative $i/3), nouvel essai dans 90 secondes..."
+            sleep 90
+          done
+          exit 1
 
       - name: Upload APK signé
         if: env.SIGNED == 'true'
@@ -127,3 +136,25 @@ jobs:
         with:
           name: xafearn-app-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Résumé du build
+        run: |
+          echo "## Build ${GITHUB_RUN_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Numéro de build à saisir dans l'admin Versions : **${GITHUB_RUN_NUMBER}**" >> "$GITHUB_STEP_SUMMARY"
+          echo "Lien de l'APK : https://github.com/${GITHUB_REPOSITORY}/releases/download/build-${GITHUB_RUN_NUMBER}/xafearn.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Préparer l'APK à publier
+        if: github.event_name == 'workflow_dispatch' && env.SIGNED == 'true'
+        run: cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/xafearn.apk"
+
+      - name: Publier l'APK (lien de téléchargement)
+        if: github.event_name == 'workflow_dispatch' && env.SIGNED == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: XAFEARN build ${{ github.run_number }}
+          files: ${{ runner.temp }}/xafearn.apk
+          prerelease: ${{ inputs.publish && 'false' || 'true' }}
+          make_latest: ${{ inputs.publish && 'true' || 'false' }}
+          body: |
+            Build ${{ github.run_number }} — ${{ inputs.publish && 'version officielle' || 'pré-version de test (non publiée au public)' }}.

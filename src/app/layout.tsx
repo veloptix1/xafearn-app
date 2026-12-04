@@ -9,6 +9,7 @@ import DeepLinkHandler from '@/components/DeepLinkHandler'
 import AlertToastHost from '@/components/AlertToastHost'
 import UserNotices from '@/components/UserNotices'
 import ErrorReporter from '@/components/ErrorReporter'
+import AppUpdateGate from '@/components/AppUpdateGate'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -45,6 +46,7 @@ export default function RootLayout({
     <html lang="fr">
       <body className={`${inter.className} bg-slate-50`}>
         <NetworkStatus />
+        <AppUpdateGate />
         <AndroidBackHandler />
         <PushNotificationSetup />
         <DeepLinkHandler />

@@ -33,9 +33,12 @@ export default function LandingPage() {
       {/* HEADER */}
       <header className="px-5 py-4 flex justify-between items-center">
         <img src="/logo.png" alt="XAFEARN" className="h-8 w-auto object-contain" />
+        <div className="flex items-center gap-2">
+        <Link href="/telecharger" className="px-4 py-2 bg-emerald-500 text-white text-xs font-bold rounded-full shadow-sm active:scale-95 transition">Télécharger</Link>
         <Link href="/login" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-full shadow-sm active:scale-95 transition">
           Connexion
         </Link>
+        </div>
       </header>
 
       {/* HERO */}
