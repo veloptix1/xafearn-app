@@ -41,6 +41,12 @@ export default function LoginPage() {
       return
     }
     
+    // Alerte de connexion : enregistre l'appareil (ne bloque jamais la connexion)
+    try {
+      const { getDeviceKey, getDeviceLabel } = await import('@/lib/device')
+      await supabase.rpc('record_login', { p_device_key: getDeviceKey(), p_label: getDeviceLabel() })
+    } catch { /* silencieux */ }
+
     router.push('/dashboard')
     router.refresh()
   }
