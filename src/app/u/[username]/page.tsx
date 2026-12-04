@@ -1,14 +1,21 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { SITE_URL } from '@/lib/config'
 
 export default function PublicProfilePage() {
   const supabase = createClient()
   const router = useRouter()
-  const params = useParams()
-  const userId = params.username as string
+  // Export statique : la route est « placeholder », l'identifiant est dans le hash (#uuid)
+  const [userId, setUserId] = useState('')
+  useEffect(() => {
+    const read = () => setUserId(window.location.hash.replace('#', '').trim())
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
 
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState<any>(null)
@@ -23,19 +30,22 @@ export default function PublicProfilePage() {
   }
 
   useEffect(() => {
+    if (!userId) { setLoading(false); return }
     async function load() {
+      setLoading(true)
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
-        const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+        const { data: me } = await supabase.from('profiles').select('id, full_name, level').eq('id', user.id).single()
         setCurrentUser(me)
       }
 
-      const { data: prof } = await supabase.from('profiles').select('*').eq('id', userId).single()
-      if (!prof) {
+      const { data: res } = await supabase.rpc('get_public_profile', { p_id: userId })
+      if (!res?.success) {
+        setProfile(null)
         setLoading(false)
         return
       }
-      setProfile(prof)
+      setProfile({ ...res.profile, ...res.stats, blocked: res.blocked, is_me: res.is_me })
 
       const { data: p } = await supabase.from('posts').select('*').eq('user_id', userId).order('created_at', { ascending: false })
       setPosts(p || [])
@@ -64,7 +74,7 @@ export default function PublicProfilePage() {
   }
 
   const handleShare = async () => {
-    const shareUrl = `https://getagriculture.store/u/${userId}`
+    const shareUrl = `${SITE_URL}/u/placeholder#${userId}`
     const shareText = `Découvre le profil de ${profile?.full_name} sur XAFEARN`
 
     try {
@@ -158,8 +168,8 @@ export default function PublicProfilePage() {
               <p className="text-[10px] font-bold text-slate-400 uppercase">Publications</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-black text-amber-500">{profile?.coins_balance || 0}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase">Jetons</p>
+              <p className="text-lg font-black text-slate-900">{profile?.followers ?? 0}</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase">Abonnés</p>
             </div>
           </div>
 
