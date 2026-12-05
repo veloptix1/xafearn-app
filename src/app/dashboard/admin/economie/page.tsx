@@ -116,6 +116,17 @@ export default function AdminEconomiePage() {
         </section>
 
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <p className="text-sm font-black text-slate-900">Jeux et récompenses</p>
+          <label className="flex items-center justify-between text-sm font-bold">Roue de la chance (désactivée par défaut)
+            <input type="checkbox" checked={!!(settings.roue || {}).enabled} onChange={(e) => saveModule('roue', { enabled: e.target.checked })} />
+          </label>
+          <label className="flex items-center justify-between text-sm font-bold">Coffres (remplacés par les cagnottes)
+            <input type="checkbox" checked={!!(settings.coffres || {}).enabled} onChange={(e) => saveModule('coffres', { enabled: e.target.checked })} />
+          </label>
+          <p className="text-[11px] text-slate-500">Une fonctionnalité désactivée refuse les actions des membres, sans rien supprimer.</p>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
           <p className="text-sm font-black text-slate-900">Formations</p>
           <label className="flex items-center justify-between text-sm font-bold">Création active
             <input type="checkbox" checked={!!f.enabled} onChange={(e) => saveModule('formations', { enabled: e.target.checked })} />
