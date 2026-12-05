@@ -1,60 +1,95 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
+import { createClient } from '@/lib/supabase/client'
+import { SUPPORT_WHATSAPP, SUPPORT_CATEGORIES } from '@/lib/support'
 
-export default function SupportPage() {
-  const faqs = [
-    { q: "Comment gagner de l'argent sur XAFEARN ?", a: "Publiez les annonces sur votre statut WhatsApp. Chaque clic sur votre lien unique vous rapporte de l'argent." },
-    { q: "Quand sont validés mes gains ?", a: "L'équipe vérifie vos preuves sous 24h à 48h. Une fois validés, les gains sont ajoutés à votre solde." },
-    { q: "Comment retirer mon argent ?", a: "Allez dans 'Retirer' sur votre tableau de bord. Le transfert se fait via Mobile Money (Orange, MTN)." },
-    { q: "Puis-je modifier le texte de l'annonce ?", a: "Non. Si vous modifiez le texte ou le lien, les vues ne seront pas comptées." }
-  ]
+const FAQ = [
+  { q: 'Comment recharger mon compte ?', a: 'Depuis la page Jetons, choisis SoleasPay et le montant. Ta recharge est validée par l’équipe après vérification : tu es notifié dès qu’elle est créditée.' },
+  { q: 'Comment obtenir des jetons ?', a: 'Les jetons s’achètent avec ton solde FCFA. Ils servent ensuite à débloquer des formations, louer des machines de minage, etc.' },
+  { q: 'Comment convertir mes jetons ?', a: 'Depuis le tableau de bord, touche « Convertir mes jetons ». La conversion ajoute le montant à ton solde FCFA.' },
+  { q: 'Quand mes preuves de tâche sont-elles validées ?', a: 'L’équipe vérifie les preuves en général sous 24 à 48 h. Tu reçois une notification à la décision.' },
+  { q: 'Mon retrait n’a pas été reçu, que faire ?', a: 'Vérifie l’historique de tes transactions. Si le statut n’est pas payé, ouvre une demande « Retrait / conversion » en indiquant la date et le montant.' },
+  { q: 'Comment signaler une activité suspecte ?', a: 'Change ton mot de passe dans Sécurité & confidentialité, déconnecte les autres appareils, puis ouvre une demande « Mon compte ».' },
+]
+
+export default function ServiceClientPage() {
+  const [supabase] = useState(() => createClient())
+  const [open, setOpen] = useState(false)
+  const [category, setCategory] = useState('autre')
+  const [subject, setSubject] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const send = async () => {
+    if (busy) return
+    setBusy(true); setMsg(null)
+    const { data, error } = await supabase.rpc('support_create_ticket', { p_subject: subject, p_category: category, p_message: message })
+    setBusy(false)
+    if (error || !data?.success) return setMsg({ text: data?.error || error?.message || 'Envoi impossible.', ok: false })
+    setMsg({ text: 'Ta demande a été envoyée. Tu la retrouves dans « Mes demandes ».', ok: true })
+    setSubject(''); setMessage(''); setOpen(false)
+  }
 
   return (
     <main className="min-h-dvh bg-slate-50 pb-24">
-      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 py-4 sticky top-0 z-50 flex items-center gap-3">
-        <Link href="/dashboard/profil" className="text-slate-500 hover:text-slate-900 bg-slate-100 p-2 rounded-full active:bg-slate-200 transition">
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 py-4 sticky top-0 z-50 flex items-center gap-3" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 1rem)' }}>
+        <Link href="/dashboard/profil" aria-label="Retour" className="text-slate-500 bg-slate-100 p-2 rounded-full active:bg-slate-200">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
         </Link>
-        <h1 className="text-lg font-black text-slate-900">Aide & Support</h1>
+        <h1 className="text-lg font-black text-slate-900">Service client</h1>
       </header>
 
       <div className="p-4 max-w-lg mx-auto mt-2 space-y-5">
-        
-        <div className="bg-[#25D366] rounded-3xl p-5 text-white shadow-md relative overflow-hidden">
-          <div className="relative z-10">
-            <h2 className="text-base font-black mb-1">Besoin d'aide urgente ?</h2>
-            <p className="text-white/90 text-xs mb-4">Notre équipe est disponible sur WhatsApp.</p>
-            <a href="https://wa.me/237600000000" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 bg-white text-[#128C7E] font-bold px-5 py-2.5 rounded-xl text-xs shadow-sm active:scale-95 transition">
-              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-              Contacter le support
-            </a>
-          </div>
-        </div>
+        {msg && <p className={`text-sm font-bold rounded-xl px-3 py-2 ${msg.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
 
-        <div>
+        <section className="bg-gradient-to-br from-sky-500 to-blue-600 rounded-3xl p-5 text-white shadow-md space-y-3">
+          <h2 className="text-base font-black">Besoin d&apos;aide ?</h2>
+          <p className="text-sky-100 text-xs">Notre équipe te répond en général sous 24 h.</p>
+          <button onClick={() => setOpen(true)} className="w-full bg-white text-sky-600 font-bold text-sm py-3 rounded-xl active:scale-95 transition">+ Créer une demande</button>
+          <Link href="/dashboard/support" className="block w-full text-center bg-white/15 text-white font-bold text-sm py-3 rounded-xl">Voir mes demandes</Link>
+          {SUPPORT_WHATSAPP && (
+            <a href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="block w-full text-center bg-[#25D366] text-white font-bold text-sm py-3 rounded-xl">Écrire sur WhatsApp</a>
+          )}
+        </section>
+
+        <section>
           <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-3 px-1">Questions fréquentes</h2>
           <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-            {faqs.map((faq, idx) => (
-              <div key={idx} className={`p-4 ${idx !== faqs.length - 1 ? 'border-b border-slate-100' : ''}`}>
-                <p className="font-bold text-slate-900 text-sm mb-1">{faq.q}</p>
-                <p className="text-xs text-slate-500 leading-relaxed">{faq.a}</p>
-              </div>
+            {FAQ.map((f, i) => (
+              <details key={i} className={`group p-4 ${i !== FAQ.length - 1 ? 'border-b border-slate-100' : ''}`}>
+                <summary className="font-bold text-slate-900 text-sm cursor-pointer list-none flex justify-between gap-2">{f.q}<span className="text-slate-400 group-open:rotate-45 transition">+</span></summary>
+                <p className="text-xs text-slate-500 leading-relaxed mt-2">{f.a}</p>
+              </details>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-          <Link href="/conditions" className="block p-4 border-b border-slate-100 active:bg-slate-50 flex items-center justify-between">
-            <span className="font-semibold text-slate-700 text-sm">Conditions d'utilisation</span>
-            <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-          </Link>
-          <Link href="/confidentialite" className="block p-4 active:bg-slate-50 flex items-center justify-between">
-            <span className="font-semibold text-slate-700 text-sm">Politique de confidentialité</span>
-            <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-          </Link>
-        </div>
+        <section className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
+          <Link href="/conditions" className="block p-4 border-b border-slate-100 font-semibold text-slate-700 text-sm">Conditions d&apos;utilisation</Link>
+          <Link href="/confidentialite" className="block p-4 font-semibold text-slate-700 text-sm">Politique de confidentialité</Link>
+        </section>
       </div>
+
+      {open && (
+        <div className="fixed inset-0 z-[200] bg-slate-950/60 flex items-end sm:items-center justify-center" onClick={() => !busy && setOpen(false)}>
+          <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 space-y-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1.25rem)' }} onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-black text-slate-900">Nouvelle demande</h2>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+              {SUPPORT_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} placeholder="Sujet (ex : recharge non créditée)" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={5} placeholder="Décris le problème : date, montant, référence si tu en as une" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+            <p className="text-[10px] text-slate-500">N&apos;envoie jamais ton mot de passe ni ton code de vérification.</p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button onClick={() => setOpen(false)} disabled={busy} className="py-3 bg-slate-100 text-slate-700 font-bold rounded-xl">Annuler</button>
+              <button onClick={send} disabled={busy || subject.trim().length < 3 || message.trim().length < 5} className="py-3 bg-sky-500 text-white font-bold rounded-xl disabled:opacity-50">{busy ? 'Envoi…' : 'Envoyer'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
