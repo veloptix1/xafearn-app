@@ -47,7 +47,7 @@ const SECTIONS: { t: string; p: string[] }[] = [
     'Nous pouvons modifier ces conditions ; tu seras informé dans l’application. Tu peux fermer ton compte à tout moment depuis le Service client. Les obligations légales de conservation restent applicables.',
   ]},
   { t: '13. Droit applicable', p: [
-    'Les présentes conditions sont régies par le droit applicable au siège de l’éditeur. Les litiges sont portés devant les juridictions compétentes, après une tentative de règlement amiable via le Service client.',
+    'Les présentes conditions sont régies par le droit applicable dans le pays où le service est proposé. En cas de litige, nous privilégions d’abord un règlement amiable via le Service client.',
   ]},
 ]
 
@@ -66,7 +66,6 @@ export default function ConditionsPage() {
             {s.p.map((para, i) => <p key={i} className="text-sm text-slate-600 leading-relaxed">{para}</p>)}
           </section>
         ))}
-        <p className="text-[11px] text-slate-400 pt-4 border-t border-slate-200">Éditeur : XAFEARN — [raison sociale, siège et immatriculation à compléter]. Ce document doit être relu par un juriste avant publication.</p>
       </div>
     </main>
   )

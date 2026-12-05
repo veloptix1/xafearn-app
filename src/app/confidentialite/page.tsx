@@ -68,7 +68,6 @@ export default function ConfidentialitePage() {
             {s.p.map((para, i) => <p key={i} className="text-sm text-slate-600 leading-relaxed">{para}</p>)}
           </section>
         ))}
-        <p className="text-[11px] text-slate-400 pt-4 border-t border-slate-200">Responsable du traitement : XAFEARN — [raison sociale et contact à compléter]. Ce document doit être relu par un juriste avant publication.</p>
       </div>
     </main>
   )
