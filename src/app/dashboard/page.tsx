@@ -293,6 +293,10 @@ export default function DashboardPage() {
                 <h3 className="font-bold text-slate-900 text-sm">Jetons</h3>
                 <p className="text-[10px] text-slate-500">Recharger</p>
               </Link>
+              <Link href="/dashboard/jetons/convertir" className="block bg-gradient-to-r from-amber-400 to-orange-500 text-white border border-amber-300 p-4 rounded-2xl shadow-sm active:scale-[0.99] transition">
+                <p className="text-sm font-black">🔄 Convertir mes jetons</p>
+                <p className="text-[10px] text-amber-50">Transforme tes jetons en FCFA sur ton solde</p>
+              </Link>
 
               <Link href="/dashboard/market" className="block bg-slate-900 p-4 rounded-2xl shadow-md relative overflow-hidden active:scale-95 transition text-white">
                 <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center mb-3">
