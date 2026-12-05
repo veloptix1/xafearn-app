@@ -10,6 +10,7 @@ import AlertToastHost from '@/components/AlertToastHost'
 import UserNotices from '@/components/UserNotices'
 import ErrorReporter from '@/components/ErrorReporter'
 import AppUpdateGate from '@/components/AppUpdateGate'
+import { THEME_INIT_SCRIPT } from '@/lib/theme'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -43,7 +44,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className={`${inter.className} bg-slate-50`}>
         <NetworkStatus />
         <AppUpdateGate />

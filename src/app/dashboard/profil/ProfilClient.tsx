@@ -33,6 +33,7 @@ export default function ProfilClient({ profile: initialProfile }: { profile: any
     { icon: 'lock', label: 'Modifier mon mot de passe', href: '/dashboard/profil/mot-de-passe', color: 'text-slate-700', bg: 'bg-slate-100' },
     { icon: 'bell', label: 'Notifications', href: '/dashboard/profil/notifications', color: 'text-slate-700', bg: 'bg-slate-100' },
     { icon: 'wallet', label: 'Mes transactions', href: '/dashboard/profil/transactions', color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    { icon: 'edit', label: 'Préférences (apparence, langue, monnaie)', href: '/dashboard/profil/preferences', color: 'text-violet-600', bg: 'bg-violet-50' },
     { icon: 'shield', label: 'Sécurité & Confidentialité', href: '/dashboard/profil/securite', color: 'text-amber-600', bg: 'bg-amber-50' },
     { icon: 'help', label: 'Service client', href: '/dashboard/profil/support', color: 'text-slate-700', bg: 'bg-slate-100' },
     { icon: 'help', label: 'Mes demandes (tickets)', href: '/dashboard/support', color: 'text-slate-700', bg: 'bg-slate-100' },
