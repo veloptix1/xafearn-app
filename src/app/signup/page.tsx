@@ -79,14 +79,26 @@ export default function SignupPage() {
       // Message neutre : on ne révèle jamais si un compte existe déjà
       const m = error.message.toLowerCase()
       if (m.includes('rate') || m.includes('too many') || m.includes('seconds')) setError('Trop de tentatives. Réessaie dans quelques minutes.')
-      else setError('Inscription impossible pour le moment. Si tu as déjà un compte, connecte-toi ou réinitialise ton mot de passe.')
+      else if (m.includes('already') || m.includes('registered') || m.includes('exists')) setError('Inscription impossible pour le moment. Si tu as déjà un compte, connecte-toi ou réinitialise ton mot de passe.')
+      else setError(`Inscription impossible (erreur : ${error.code || error.status || 'inconnue'}). Envoie ce code au support.`)
       setLoading(false)
       return
     }
 
     // L'email de bienvenue est envoyé automatiquement par le serveur (webhook), rien à faire ici.
 
-    setSuccess(true)
+    // Confirmation e-mail désactivée : Supabase ouvre directement une session
+    if (data?.session) {
+      try {
+        const { getDeviceKey, getDeviceLabel } = await import('@/lib/device')
+        await supabase.rpc('record_login', { p_device_key: getDeviceKey(), p_label: getDeviceLabel() })
+      } catch { /* silencieux */ }
+      router.replace('/dashboard')
+      return
+    }
+
+    // Pas de session : on renvoie vers la connexion
+    router.replace('/login')
     setLoading(false)
   }
 
