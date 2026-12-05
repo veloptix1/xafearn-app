@@ -26,6 +26,7 @@ export default function BuyCoinsPage() {
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [settings, setSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
+  const [checkout, setCheckout] = useState<{ apiKey: string; min: number; max: number } | null>(null)
   const [rates, setRates] = useState(DEFAULT_COIN_RATES)
   const COINS_PER_1000_FCFA = rates.coinsPer1000
   const MIN_FCFA = rates.minBuyFcfa
@@ -51,7 +52,11 @@ export default function BuyCoinsPage() {
       } = await supabase.auth.getSession()
       if (!session) return router.replace('/login')
       await refreshProfile()
-      setSettings(await loadPaymentSettings(supabase))
+      const base = await loadPaymentSettings(supabase)
+      // Paiement SoleasPay (Checkout) : activé par l'admin, avec validation manuelle
+      const { data: co } = await supabase.rpc('get_checkout_config')
+      setCheckout(co && co.enabled ? { apiKey: String(co.api_key), min: Number(co.min_amount), max: Number(co.max_amount) } : null)
+      setSettings({ ...base, soleasEnabled: !!(co && co.enabled) || base.soleasEnabled })
       setRates(await loadCoinRates(supabase))
       setLoading(false)
     })()
@@ -86,8 +91,32 @@ export default function BuyCoinsPage() {
         await openExternal(url)
         setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour obtenir tes jetons.')
       } else {
-        await openExternal(settings.soleasLink)
-        setInfo("Ton paiement SoleasPay sera validé par l'équipe après réception. Tu recevras une notification.")
+        if (!checkout) throw new Error('Le paiement SoleasPay est indisponible pour le moment.')
+        const { data: req, error: reqErr } = await supabase.rpc('create_payment_request', { p_amount: Math.round(finalAmount) })
+        if (reqErr || !req?.success) throw new Error(req?.error || reqErr?.message || 'Demande impossible.')
+        // Formulaire SoleasPay Checkout : la référence sert d'identifiant de commande
+        const site = (await import('@/lib/config')).SITE_URL
+        const form = document.createElement('form')
+        form.method = 'POST'
+        form.action = 'https://pay.soleaspay.com'
+        const fields: Record<string, string> = {
+          apiKey: checkout.apiKey,
+          amount: String(Math.round(finalAmount)),
+          currency: 'XAF',
+          orderId: req.reference,
+          description: `Recharge XAFEARN ${req.reference}`,
+          shopName: 'XAFEARN',
+          successUrl: `${site}/paiement-recu?ref=${encodeURIComponent(req.reference)}`,
+          failureUrl: `${site}/paiement-echec?ref=${encodeURIComponent(req.reference)}`,
+        }
+        for (const [name, value] of Object.entries(fields)) {
+          const input = document.createElement('input')
+          input.type = 'hidden'; input.name = name; input.value = value
+          form.appendChild(input)
+        }
+        document.body.appendChild(form)
+        setInfo('Redirection vers SoleasPay… Ton paiement sera validé par l\'équipe après vérification.')
+        form.submit()
       }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Paiement impossible.')
