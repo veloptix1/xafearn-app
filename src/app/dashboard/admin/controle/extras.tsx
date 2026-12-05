@@ -596,11 +596,15 @@ export function CommsTab({ rpc, flash, version, bump }: Ctx) {
           </div>
           <button onClick={saveAnn} className="w-full py-3 rounded-xl bg-slate-900 text-white text-sm font-bold">Publier le bandeau</button>
         </div>
+        <div className="mt-3 flex justify-end">
+          <button onClick={async () => { if (!confirm('Retirer tous les bandeaux actifs ?')) return; const r = await rpc('control_announcements_retire_all', {}); if (r?.success) setList((l) => (l || []).map((x) => ({ ...x, active: false }))) }} className="px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Retirer tous les bandeaux</button>
+        </div>
         <div className="mt-4 divide-y divide-slate-100">
           {(list || []).map((a) => (
             <div key={a.id} className="py-2.5 flex items-center gap-3">
               <div className="flex-1 min-w-0"><p className="text-sm font-bold text-slate-900 truncate">{a.title}</p><p className="text-[11px] text-slate-500 truncate">{AUDIENCES.find((x) => x[0] === a.audience)?.[1]} · {a.level}{a.expires_at ? ` · jusqu'au ${new Date(a.expires_at).toLocaleDateString('fr-FR')}` : ''}</p></div>
               <button onClick={() => toggle(a.id, !a.active)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${a.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{a.active ? 'Actif' : 'Retiré'}</button>
+              <button onClick={async () => { if (!confirm('Supprimer définitivement ce bandeau ?')) return; const r = await rpc('control_announcement_delete', { p_id: a.id }); if (r?.success) setList((l) => (l || []).filter((x) => x.id !== a.id)) }} className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-600">Supprimer</button>
             </div>
           ))}
           {list && list.length === 0 && <Empty text="Aucune annonce." />}

@@ -249,7 +249,7 @@ function Reports({ rpc, flash, openUser, version, bump, perms }: Ctx) {
 }
 
 /* ───────────────────────────── ÉQUIPE ───────────────────────────── */
-const ROLES = [['finance', '💰 Finance', 'Trésorerie, retraits, alertes'], ['moderation', '🛡️ Modération', 'Restrictions, suspensions, signalements'], ['support', '🎧 Support', 'Tickets et signalements']]
+const ROLES = [['finance', '💰 Finance', 'Trésorerie, retraits, alertes financières'], ['moderation', '🛡️ Modération', 'Restrictions, suspensions, signalements'], ['support', '🎧 Support', 'Tickets et demandes des membres'], ['comms', '📣 Communication', 'Bandeaux, messages groupés, notifications'], ['growth', '📈 Croissance', 'Campagnes, statistiques et parrainage'], ['viewer', '👁️ Lecture seule', 'Consulte les tableaux de bord, sans rien modifier']]
 
 export function TeamTab({ rpc, flash, openUser, version, bump }: Ctx) {
   const [staff, setStaff] = useState<any[] | null>(null)
