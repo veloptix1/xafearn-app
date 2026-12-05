@@ -56,6 +56,7 @@ export default function ProfilePage() {
     { icon: 'edit', label: 'Modifier le profil', href: '/dashboard/profil/modifier', color: 'text-sky-500', bg: 'bg-sky-50' },
     { icon: 'mail', label: 'Modifier mon email', href: '/dashboard/profil/email', color: 'text-sky-500', bg: 'bg-sky-50' },
     { icon: 'phone', label: 'Changer le numéro de téléphone', href: '/dashboard/profil/telephone', color: 'text-sky-500', bg: 'bg-sky-50' },
+    { icon: 'edit', label: 'Préférences (apparence, langue, monnaie)', href: '/dashboard/profil/preferences', color: 'text-violet-600', bg: 'bg-violet-50' },
     { icon: 'lock', label: 'Modifier mon mot de passe', href: '/dashboard/profil/mot-de-passe', color: 'text-slate-700', bg: 'bg-slate-100' },
     { icon: 'bell', label: 'Notifications', href: '/dashboard/profil/notifications', color: 'text-slate-700', bg: 'bg-slate-100' },
     { icon: 'wallet', label: 'Mes transactions', href: '/dashboard/profil/transactions', color: 'text-emerald-600', bg: 'bg-emerald-50' },
