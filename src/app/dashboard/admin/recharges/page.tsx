@@ -139,7 +139,11 @@ export default function AdminRechargesPage() {
                 <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
               </div>
               <p className="text-[11px] text-slate-500">{r.user_name} · {r.user_email || '—'}</p>
-              <p className="text-[11px] font-mono text-slate-700">Réf. {r.reference}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] font-mono text-slate-700 break-all flex-1">Réf. {r.reference}</p>
+                <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(r.reference); showMsg('Référence copiée ✅') } catch { showMsg('Copie impossible : sélectionne la référence') } }} className="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white">Copier</button>
+              </div>
+              {r.user_proof && <p className="text-[11px] text-sky-700">Reçu indiqué par le membre : {r.user_proof}</p>}
               <p className="text-[10px] text-slate-400">{new Date(r.created_at).toLocaleString('fr-FR')}</p>
               {r.provider_transaction && <p className="text-[11px] text-emerald-700">Transaction SoleasPay : {r.provider_transaction}</p>}
               {r.admin_note && <p className="text-[11px] text-slate-600">Note : {r.admin_note}</p>}
