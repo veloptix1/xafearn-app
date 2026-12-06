@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { PublicProfileView } from '@/components/PublicProfileView'
 import { createClient } from '@/lib/supabase/client'
 import { IconPlay, IconHeart, IconComment, IconCoin } from '@/components/Icons'
+import { cloudinaryReady, uploadVideoToCloudinary, MAX_VIDEO_BYTES } from '@/lib/cloudinary'
 import ReportButton from '@/components/ReportButton'
 import { SITE_URL } from '@/lib/config'
 
@@ -210,12 +211,19 @@ export default function ReseauPage() {
     try {
       let mediaUrl = null
       if (newMedia) {
-        const blob = mediaType === 'image' ? await compressImage(newMedia) : newMedia
-        const fileName = `post-${profile.id}-${Date.now()}.${mediaType === 'image' ? 'jpg' : 'mp4'}`
-        const { error: uploadError } = await supabase.storage.from('campaign-images').upload(fileName, blob)
-        if (uploadError) throw uploadError
-        const { data } = supabase.storage.from('campaign-images').getPublicUrl(fileName)
-        mediaUrl = data.publicUrl
+        if (mediaType === 'video' && newMedia.size > MAX_VIDEO_BYTES) throw new Error('Vidéo trop lourde (20 Mo maximum).')
+        if (mediaType === 'video' && cloudinaryReady()) {
+          // Vidéos : Cloudinary (diffusion rapide, moins de données)
+          mediaUrl = await uploadVideoToCloudinary(newMedia)
+        } else {
+          // Images, ou vidéo si Cloudinary n'est pas configuré : comportement inchangé
+          const blob = mediaType === 'image' ? await compressImage(newMedia) : newMedia
+          const fileName = `post-${profile.id}-${Date.now()}.${mediaType === 'image' ? 'jpg' : 'mp4'}`
+          const { error: uploadError } = await supabase.storage.from('campaign-images').upload(fileName, blob)
+          if (uploadError) throw uploadError
+          const { data } = supabase.storage.from('campaign-images').getPublicUrl(fileName)
+          mediaUrl = data.publicUrl
+        }
       }
 
       const { error: postErr } = await supabase.from('posts').insert({
