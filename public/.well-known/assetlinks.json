@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.xafearn.app",
-      "sha256_cert_fingerprints": ["REMPLACER_PAR_L_EMPREINTE_SHA256"]
+      "sha256_cert_fingerprints": ["4A:72:FD:F8:FC:3D:DF:CF:B6:72:B5:D6:FB:94:66:FA:B3:8E:04:D1:4F:86:0A:3B:45:12:39:BD:4C:99:BF:01"]
     }
   }
 ]
