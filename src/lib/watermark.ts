@@ -39,7 +39,34 @@ function drawBadge(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null,
   ctx.restore()
 }
 
-export function saveBlob(blob: Blob, filename: string) {
+/**
+ * Dans l'application Android : le fichier est écrit dans le dossier de l'app,
+ * puis proposé à la feuille de partage du téléphone (« Enregistrer dans la galerie »).
+ * Dans un navigateur : téléchargement classique.
+ */
+async function saveNative(blob: Blob, filename: string): Promise<boolean> {
+  try {
+    const { Capacitor } = await import('@capacitor/core')
+    if (!Capacitor.isNativePlatform()) return false
+    // @ts-ignore -- plugin installé avec : npm install @capacitor/filesystem
+    const { Filesystem, Directory } = await import('@capacitor/filesystem')
+    const { Share } = await import('@capacitor/share')
+    const base64: string = await new Promise((res, rej) => {
+      const r = new FileReader()
+      r.onload = () => res(String(r.result).split(',')[1])
+      r.onerror = () => rej(r.error)
+      r.readAsDataURL(blob)
+    })
+    const written = await Filesystem.writeFile({ path: `XAFEARN/${filename}`, data: base64, directory: Directory.Cache, recursive: true })
+    await Share.share({ title: filename, text: 'XAFEARN', files: [written.uri], dialogTitle: 'Enregistrer dans la galerie' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function saveBlob(blob: Blob, filename: string) {
+  if (await saveNative(blob, filename)) return
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -63,7 +90,7 @@ export async function downloadImage(src: string, filename: string) {
   ctx.drawImage(bmp, 0, 0)
   drawBadge(ctx, logo, canvas.width, canvas.height)
   const out = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/jpeg', 0.92))
-  saveBlob(out, filename)
+  await saveBlob(out, filename)
 }
 
 /** Vidéo : rejouée, dessinée avec le logo, puis enregistrée. onProgress reçoit 0 → 1. */
@@ -113,5 +140,5 @@ export async function downloadVideo(src: string, filename: string, onProgress: (
   video.removeAttribute('src')
   video.load()
   onProgress(1)
-  saveBlob(new Blob(chunks, { type: 'video/webm' }), filename.replace(/\.[a-z0-9]+$/i, '') + '.webm')
+  await saveBlob(new Blob(chunks, { type: 'video/webm' }), filename.replace(/\.[a-z0-9]+$/i, '') + '.webm')
 }

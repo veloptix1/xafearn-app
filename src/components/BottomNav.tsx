@@ -20,7 +20,7 @@ export default function BottomNav() {
   ]
 
   // Sections entières où la nav est cachée (ex: messagerie plein écran)
-  const hiddenPrefixes = ['/dashboard/messages', '/series']
+  const hiddenPrefixes = ['/dashboard/messages', '/series', '/fil']
 
   // Si on est sur une page qui cache la nav, on retourne null
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname
