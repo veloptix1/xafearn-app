@@ -62,12 +62,17 @@ async function saveNative(blob: Blob, filename: string): Promise<boolean> {
     // @ts-ignore -- plugin installé avec : npm install @capacitor-community/media@^9.1.0
     const { Media } = await import('@capacitor-community/media')
     const isVideo = /\.(webm|mp4)$/i.test(filename)
-    const save = (p: string) => (isVideo ? Media.saveVideo({ path: p }) : Media.savePhoto({ path: p }))
+    // Le plugin exige l'identifiant d'un album : on prend l'album XAFEARN, créé s'il n'existe pas encore
+    const albumId = await xafearnAlbumId(Media)
+    const opts = { albumIdentifier: albumId, fileName: filename.replace(/\.[a-z0-9]+$/i, '') }
     try {
-      await save(written.uri)
+      if (isVideo) await Media.saveVideo({ path: written.uri, ...opts })
+      else await Media.savePhoto({ path: written.uri, ...opts })
     } catch (e1: any) {
       try {
-        await save(written.uri.replace(/^file:\/\//, ''))
+        const p2 = written.uri.replace(/^file:\/\//, '')
+        if (isVideo) await Media.saveVideo({ path: p2, ...opts })
+        else await Media.savePhoto({ path: p2, ...opts })
       } catch (e2: any) {
         throw new Error(`galerie : ${e2?.message || e1?.message || 'échec inconnu'}`)
       }
@@ -80,6 +85,22 @@ async function saveNative(blob: Blob, filename: string): Promise<boolean> {
     if (Capacitor.isNativePlatform()) throw new Error(e?.message || String(e))
     return false
   }
+}
+
+
+/** Identifiant de l'album « XAFEARN » dans la galerie (créé au besoin). */
+async function xafearnAlbumId(Media: any): Promise<string> {
+  const find = async () => {
+    const res = await Media.getAlbums()
+    return (res?.albums || []).find((a: any) => a.name === 'XAFEARN')?.identifier as string | undefined
+  }
+  let id = await find()
+  if (!id) {
+    await Media.createAlbum({ name: 'XAFEARN' })
+    id = await find()
+  }
+  if (!id) throw new Error('album XAFEARN introuvable dans la galerie')
+  return id
 }
 
 export async function saveBlob(blob: Blob, filename: string) {
