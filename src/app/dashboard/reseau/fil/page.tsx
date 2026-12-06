@@ -36,6 +36,7 @@ export default function FilPage() {
   const [hasMore, setHasMore] = useState(true)
   const [fetching, setFetching] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [errMsg, setErrMsg] = useState<string>('')
   const [active, setActive] = useState(0)
   const [sound, setSound] = useState(true)
   const [me, setMe] = useState<string>('')
@@ -57,13 +58,16 @@ export default function FilPage() {
     setFailed(false)
     const args = cursor ? { p_before: cursor.created_at, p_before_id: cursor.id, p_limit: PAGE } : { p_limit: PAGE }
     let res: any = null
+    let lastErr = ''
     for (let attempt = 0; attempt < 3 && !res?.success; attempt++) {
       const { data, error } = await supabase.rpc('feed_page', args)
+      if (error) lastErr = error.message + (error.hint ? ' — ' + error.hint : '') + (error.code ? ` (code ${error.code})` : '')
+      else if (data && data.success === false) lastErr = data.error || 'Réponse refusée par le serveur'
       res = error ? { success: false } : data
       if (!res?.success) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)))
     }
     setFetching(false)
-    if (!res?.success) { setFailed(true); return }
+    if (!res?.success) { setErrMsg(lastErr || 'Erreur inconnue'); setFailed(true); return }
     const fresh: Item[] = (res.items || []).filter((it: Item) => !seen.current.has(it.id))
     fresh.forEach((it) => seen.current.add(it.id))
     setItems((prev) => [...prev, ...fresh])
@@ -324,6 +328,7 @@ export default function FilPage() {
           {!fetching && failed && (
             <>
               <p className="font-black">Impossible de charger la suite</p>
+              <p className="text-[11px] text-rose-300 max-w-xs break-words">{errMsg}</p>
               <button onClick={() => loadPage(items[items.length - 1])} className="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 font-bold">Réessayer</button>
             </>
           )}
