@@ -32,6 +32,7 @@ export default function ReseauPage() {
   const [activeTab, setActiveTab] = useState<'pour-toi' | 'recents' | 'abonnements'>('pour-toi')
   const [netCfg, setNetCfg] = useState<any>({ enabled: true, gifts_enabled: true, max_posts_per_day: 5 })
   const [catFilter, setCatFilter] = useState<string>('all')
+  const showGrid = true // grille de vignettes ; un tap ouvre le fil plein écran
   const [newCategory, setNewCategory] = useState<string>('actu')
   const CATEGORIES: { key: string; label: string; icon: string; color: string }[] = [
     { key: 'offre', label: 'Offres', icon: '🏷️', color: 'bg-amber-100 text-amber-700' },
@@ -397,6 +398,7 @@ export default function ReseauPage() {
           </div>
         </div>
 
+        <button onClick={() => router.push('/dashboard/reseau/fil')} aria-label="Fil vidéo" className="w-9 h-9 bg-gradient-to-br from-sky-500 to-indigo-600 text-white rounded-full flex items-center justify-center shadow-md shrink-0 active:scale-95 transition">▶</button>
         <button onClick={() => router.push('/dashboard/jetons/acheter')} className="w-9 h-9 bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-full flex items-center justify-center shadow-md active:scale-95 transition shrink-0">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
         </button>
@@ -445,6 +447,33 @@ export default function ReseauPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            {showGrid ? (
+              <div className="grid grid-cols-2 gap-2 px-3 pb-24">
+                {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map((post) => (
+                  <button key={post.id} onClick={() => router.push(`/dashboard/reseau/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-slate-900 text-left shadow-md active:scale-[0.98] transition">
+                    {post.content_type === 'video' && post.image_url ? (
+                      <video src={post.image_url} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : post.content_type === 'image' && post.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={post.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-br from-sky-600 via-indigo-700 to-slate-900 p-4 flex items-center justify-center text-center text-white font-black text-sm">{post.text_content}</div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 to-transparent pointer-events-none" />
+                    <span className="absolute top-2 left-2 text-[9px] font-black bg-black/50 text-white px-1.5 py-0.5 rounded-md">XAFEARN</span>
+                    <div className="absolute left-2 right-2 bottom-2 text-white space-y-1">
+                      <p className="font-black text-xs truncate">@{post.profiles?.full_name}</p>
+                      {post.text_content && post.content_type !== 'text' && <p className="text-[11px] line-clamp-2 text-white/90">{post.text_content}</p>}
+                      <div className="flex gap-2.5 text-[11px] font-bold pt-0.5">
+                        <span>❤️ {post.likes_count ?? 0}</span>
+                        <span>💬 {post.comments_count ?? 0}</span>
+                        <span className="text-amber-300">🪙 {post.total_coins_received ?? 0}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : (<>
             {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map(post => (
               <div key={post.id} className="bg-white rounded-3xl overflow-hidden shadow-md border border-slate-100 mx-3">
                 
@@ -509,6 +538,7 @@ export default function ReseauPage() {
                 </div>
               </div>
             ))}
+</>)}
           </div>
         )}
 
