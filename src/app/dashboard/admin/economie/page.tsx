@@ -45,6 +45,14 @@ export default function AdminEconomiePage() {
     })()
   }, [supabase, router, load])
 
+  async function saveNetwork(patch: any) {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('admin_network_save', { p: patch })
+    setBusy(false)
+    if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
+    showMsg('Réglages du réseau enregistrés ✅'); void load()
+  }
+
   async function saveModule(key: string, patch: any) {
     setBusy(true)
     const { data, error } = await supabase.rpc('admin_economy_save', { p_key: key, p: patch })
@@ -113,6 +121,21 @@ export default function AdminEconomiePage() {
             <div className="bg-slate-50 rounded-xl p-3"><p className="text-lg font-black">{fmt(j.verse_gagnants)}</p><p className="text-[10px] text-slate-500 uppercase">Versé aux gagnants</p></div>
           </div>
           <p className="text-[11px] text-slate-500">Part distribuée des cagnottes : {j.part_distribuee_pct ?? 0}% de ce qui est encaissé.</p>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <p className="text-sm font-black text-slate-900">Réseau social</p>
+          <label className="flex items-center justify-between text-sm font-bold">Réseau ouvert (publications)
+            <input type="checkbox" checked={!!(settings.reseau || {}).enabled} onChange={(e) => saveNetwork({ enabled: e.target.checked })} />
+          </label>
+          <label className="flex items-center justify-between text-sm font-bold">Cadeaux en jetons entre membres
+            <input type="checkbox" checked={!!(settings.reseau_cadeaux || {}).enabled} onChange={(e) => saveNetwork({ gifts_enabled: e.target.checked })} />
+          </label>
+          <div>
+            <label className={lab}>Publications max par jour et par personne</label>
+            <input defaultValue={(settings.reseau || {}).max_posts_per_day} onBlur={(e) => saveNetwork({ max_posts_per_day: parseInt(e.target.value, 10) })} className={input} />
+          </div>
+          <p className="text-[11px] text-slate-500">Fermer le réseau empêche de publier, sans supprimer les publications existantes.</p>
         </section>
 
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">

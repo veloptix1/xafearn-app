@@ -30,6 +30,19 @@ export default function ReseauPage() {
   const [posts, setPosts] = useState<any[]>([])
   const [trending, setTrending] = useState<any[]>([])
   const [activeTab, setActiveTab] = useState<'pour-toi' | 'recents' | 'abonnements'>('pour-toi')
+  const [netCfg, setNetCfg] = useState<any>({ enabled: true, gifts_enabled: true, max_posts_per_day: 5 })
+  const [catFilter, setCatFilter] = useState<string>('all')
+  const [newCategory, setNewCategory] = useState<string>('actu')
+  const CATEGORIES: { key: string; label: string; icon: string; color: string }[] = [
+    { key: 'offre', label: 'Offres', icon: '🏷️', color: 'bg-amber-100 text-amber-700' },
+    { key: 'besoin', label: 'Besoins', icon: '🔎', color: 'bg-sky-100 text-sky-700' },
+    { key: 'partenariat', label: 'Partenariats', icon: '🤝', color: 'bg-emerald-100 text-emerald-700' },
+    { key: 'conseil', label: 'Conseils', icon: '💡', color: 'bg-violet-100 text-violet-700' },
+    { key: 'actu', label: 'Actualités', icon: '📰', color: 'bg-slate-100 text-slate-700' },
+  ]
+  useEffect(() => {
+    supabase.rpc('get_network_config').then(({ data }: any) => { if (data) setNetCfg(data) })
+  }, [])
   const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(true)
   const POSTS_PER_PAGE = 10
@@ -203,12 +216,14 @@ export default function ReseauPage() {
         mediaUrl = data.publicUrl
       }
 
-      await supabase.from('posts').insert({
+      const { error: postErr } = await supabase.from('posts').insert({
         user_id: profile.id,
         content_type: newMedia ? mediaType : 'text',
         text_content: newText,
-        image_url: mediaUrl
+        image_url: mediaUrl,
+        category: newCategory
       })
+      if (postErr) throw postErr
 
       showToast('Publication réussie !', 'success')
       setIsCreateOpen(false)
@@ -410,7 +425,16 @@ export default function ReseauPage() {
 
       {/* POSTS */}
       <div className="pt-3 pb-6">
-        {posts.length === 0 && !loading ? (
+        {!netCfg.enabled && (
+        <div className="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs font-bold text-amber-800">Le réseau est temporairement fermé. Tu peux toujours consulter les publications.</div>
+      )}
+      <div className="mx-4 mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button onClick={() => setCatFilter('all')} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${catFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>Tout</button>
+        {CATEGORIES.map((c) => (
+          <button key={c.key} onClick={() => setCatFilter(c.key)} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${catFilter === c.key ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>{c.icon} {c.label}</button>
+        ))}
+      </div>
+      {posts.length === 0 && !loading ? (
           <div className="h-[60vh] flex flex-col items-center justify-center text-center px-6">
             <div className="w-20 h-20 bg-gradient-to-br from-sky-100 to-purple-100 rounded-full flex items-center justify-center mb-4">
               <svg className="w-10 h-10 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
@@ -420,7 +444,7 @@ export default function ReseauPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {posts.map(post => (
+            {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map(post => (
               <div key={post.id} className="bg-white rounded-3xl overflow-hidden shadow-md border border-slate-100 mx-3">
                 
                 <div className="flex items-center justify-between p-3">
@@ -512,6 +536,14 @@ export default function ReseauPage() {
               </button>
             </div>
             <form onSubmit={handleCreatePost} className="space-y-4">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase mb-2">Type de publication</p>
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORIES.map((c) => (
+                    <button key={c.key} type="button" onClick={() => setNewCategory(c.key)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${newCategory === c.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{c.icon} {c.label}</button>
+                  ))}
+                </div>
+              </div>
               <textarea placeholder="Quoi de neuf ?" value={newText} onChange={e => setNewText(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm resize-none focus:border-sky-400 outline-none" rows={3} />
               <div className="flex gap-2">
                 <button type="button" onClick={() => setMediaType('image')} className={`flex-1 py-2 rounded-lg font-bold text-sm transition ${mediaType === 'image' ? 'bg-sky-50 text-sky-600 border-2 border-sky-400' : 'bg-slate-100 text-slate-500'}`}>Image</button>

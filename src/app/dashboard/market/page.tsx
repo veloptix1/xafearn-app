@@ -37,7 +37,7 @@ const REF_DAYS = 30
 
 type Listing = {
   id: string; kind: string; title: string; excerpt: string; price_fcfa: number; audience_count: number
-  cover: string | null; affiliate_pct: number; sales_count: number; tags: string[]; seller_name: string
+  cover: string | null; affiliate_pct: number; sales_count: number; tags: string[]; seller_name: string; promoted?: boolean
 }
 type Draft = {
   id: string | null; kind: string; title: string; description: string; included: string; price: string; audience: string
@@ -346,28 +346,73 @@ export default function MarketPage() {
             </select>
           </div>
 
-          {items.length === 0 ? (
-            <div className="text-center py-14 text-slate-500"><p className="text-4xl mb-2">🛒</p><p className="font-bold text-slate-700">Aucune annonce pour le moment</p></div>
-          ) : items.map((it) => (
-            <button key={it.id} onClick={() => openDetail(it.id)} className="w-full text-left bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm active:scale-[0.99] transition">
-              {it.cover && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.cover} alt="" className="w-full h-36 object-cover bg-slate-100" />
-              )}
-              <div className="p-4">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="text-[10px] font-black bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">{kindInfo(it.kind).icon} {kindInfo(it.kind).label}</span>
-                  {it.affiliate_pct > 0 && <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">💸 {it.affiliate_pct}% à partager</span>}
-                </div>
-                <h3 className="font-black text-slate-900 leading-snug">{it.title}</h3>
-                <p className="text-xs text-slate-500 mt-1 line-clamp-2">{it.excerpt}</p>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="text-[11px] text-slate-500">{it.audience_count > 0 ? `👥 ${fmt(it.audience_count)} · ` : ''}{it.sales_count} vente{it.sales_count > 1 ? 's' : ''} · {it.seller_name}</span>
-                  <span className="font-black text-slate-900">{fmt(it.price_fcfa)} F</span>
-                </div>
+          {items.some((it) => it.promoted) && (
+            <section className="space-y-2">
+              <p className="text-xs font-black text-slate-500 uppercase tracking-wider">⭐ À la une</p>
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x no-scrollbar">
+                {items.filter((it) => it.promoted).map((it) => (
+                  <button key={`p-${it.id}`} onClick={() => openDetail(it.id)} className="snap-start shrink-0 w-64 rounded-3xl overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-sky-900 text-white text-left shadow-xl active:scale-[0.98] transition">
+                    {it.cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={it.cover} alt="" className="w-full h-32 object-cover" />
+                    ) : (
+                      <div className="w-full h-32 flex items-center justify-center text-5xl">{kindInfo(it.kind).icon}</div>
+                    )}
+                    <div className="p-4 space-y-1.5">
+                      <p className="text-[10px] font-black text-amber-300 uppercase tracking-wide">{kindInfo(it.kind).label}</p>
+                      <p className="font-black leading-snug line-clamp-2">{it.title}</p>
+                      <div className="flex items-end justify-between pt-1">
+                        <span className="text-xl font-black">{fmt(it.price_fcfa)} F</span>
+                        {it.affiliate_pct > 0 && <span className="text-[10px] font-black bg-emerald-400 text-slate-900 px-2 py-1 rounded-full">+{it.affiliate_pct}%</span>}
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
-            </button>
-          ))}
+            </section>
+          )}
+
+          <section className="space-y-3">
+            <p className="text-xs font-black text-slate-500 uppercase tracking-wider">Toutes les annonces</p>
+            {items.length === 0 ? (
+              <div className="text-center py-14 text-slate-500"><p className="text-5xl mb-3">🛒</p><p className="font-black text-slate-700">Les premières annonces arrivent bientôt</p><p className="text-xs mt-1">Reviens dans quelques instants.</p></div>
+            ) : items.map((it) => (
+              <button key={it.id} onClick={() => openDetail(it.id)} className="w-full text-left bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md active:scale-[0.99] transition">
+                <div className="relative">
+                  {it.cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={it.cover} alt="" className="w-full h-44 object-cover bg-slate-100" />
+                  ) : (
+                    <div className="w-full h-44 flex items-center justify-center text-6xl bg-gradient-to-br from-sky-100 to-indigo-100">{kindInfo(it.kind).icon}</div>
+                  )}
+                  <div className="absolute top-3 left-3 flex gap-1.5">
+                    {it.promoted && <span className="text-[10px] font-black bg-amber-400 text-slate-900 px-2.5 py-1 rounded-full">⭐ À la une</span>}
+                    {it.sales_count > 0 && <span className="text-[10px] font-black bg-white/95 text-rose-600 px-2.5 py-1 rounded-full">🔥 {it.sales_count} vente{it.sales_count > 1 ? 's' : ''}</span>}
+                  </div>
+                </div>
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black bg-slate-100 text-slate-600 px-2 py-1 rounded-full">{kindInfo(it.kind).icon} {kindInfo(it.kind).label}</span>
+                    {it.audience_count > 0 && <span className="text-[11px] font-bold text-slate-500">👥 {fmt(it.audience_count)}</span>}
+                  </div>
+                  <h3 className="font-black text-slate-900 text-base leading-snug">{it.title}</h3>
+                  {it.excerpt && <p className="text-xs text-slate-500 line-clamp-2">{it.excerpt}</p>}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <div>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold">Prix</p>
+                      <p className="text-xl font-black text-slate-900">{fmt(it.price_fcfa)} F</p>
+                    </div>
+                    {it.affiliate_pct > 0 ? (
+                      <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">💸 Gagne {it.affiliate_pct}% en partageant</span>
+                    ) : (
+                      <span className="text-sm font-black text-white bg-slate-900 px-4 py-2 rounded-xl">Voir l&apos;offre</span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400">Vendu par {it.seller_name}</p>
+                </div>
+              </button>
+            ))}
+          </section>
         </div>
       ) : tab === 'sell' ? (
         <div className="p-4 max-w-lg mx-auto space-y-4">
