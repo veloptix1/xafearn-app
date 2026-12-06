@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PublicProfileView } from '@/components/PublicProfileView'
 import { createClient } from '@/lib/supabase/client'
+import { IconPlay, IconHeart, IconComment, IconCoin } from '@/components/Icons'
 import ReportButton from '@/components/ReportButton'
 import { SITE_URL } from '@/lib/config'
 
@@ -390,7 +391,7 @@ export default function ReseauPage() {
             <button onClick={() => setActiveTab('pour-toi')} className={`px-3 py-1.5 rounded-full transition whitespace-nowrap ${activeTab === 'pour-toi' ? 'bg-white text-sky-600 shadow-sm' : 'text-slate-500'}`}>Pour toi</button>
             <button onClick={() => setActiveTab('recents')} className={`px-3 py-1.5 rounded-full transition whitespace-nowrap ${activeTab === 'recents' ? 'bg-white text-sky-600 shadow-sm' : 'text-slate-500'}`}>Récents</button>
             <button onClick={() => setActiveTab('abonnements')} className={`px-3 py-1.5 rounded-full transition whitespace-nowrap ${activeTab === 'abonnements' ? 'bg-white text-sky-600 shadow-sm' : 'text-slate-500'}`}>Abos</button>
-            <button onClick={() => router.push('/dashboard/reseau/fil')} className="px-3 py-1.5 rounded-full transition whitespace-nowrap text-sky-600">▶ Fil vidéo</button>
+            <button onClick={() => router.push('/fil')} className="px-3 py-1.5 rounded-full transition whitespace-nowrap text-sky-600">▶ Fil vidéo</button>
             <button onClick={() => router.push('/series')} className="px-3 py-1.5 rounded-full transition whitespace-nowrap bg-purple-100 text-purple-700 flex items-center gap-1">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
               Séries
@@ -398,7 +399,7 @@ export default function ReseauPage() {
           </div>
         </div>
 
-        <button onClick={() => router.push('/dashboard/reseau/fil')} aria-label="Fil vidéo" className="w-9 h-9 bg-gradient-to-br from-sky-500 to-indigo-600 text-white rounded-full flex items-center justify-center shadow-md shrink-0 active:scale-95 transition">▶</button>
+        <button onClick={() => router.push('/fil')} aria-label="Fil vidéo" className="w-9 h-9 bg-gradient-to-br from-sky-500 to-indigo-600 text-white rounded-full flex items-center justify-center shadow-md shrink-0 active:scale-95 transition"><IconPlay size={16} /></button>
         <button onClick={() => router.push('/dashboard/jetons/acheter')} className="w-9 h-9 bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-full flex items-center justify-center shadow-md active:scale-95 transition shrink-0">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
         </button>
@@ -450,7 +451,7 @@ export default function ReseauPage() {
             {showGrid ? (
               <div className="grid grid-cols-2 gap-2 px-3 pb-24">
                 {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map((post) => (
-                  <button key={post.id} onClick={() => router.push(`/dashboard/reseau/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-700 via-indigo-900 to-slate-900 text-left shadow-md active:scale-[0.98] transition">
+                  <button key={post.id} onClick={() => router.push(`/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-700 via-indigo-900 to-slate-900 text-left shadow-md active:scale-[0.98] transition">
                     {post.content_type === 'video' && post.image_url ? (
                       <video src={`${post.image_url}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
                     ) : post.content_type === 'image' && post.image_url ? (
@@ -465,9 +466,9 @@ export default function ReseauPage() {
                       <p className="font-black text-xs truncate">@{post.profiles?.full_name}</p>
                       {post.text_content && post.content_type !== 'text' && <p className="text-[11px] line-clamp-2 text-white/90">{post.text_content}</p>}
                       <div className="flex gap-2.5 text-[11px] font-bold pt-0.5">
-                        <span>❤️ {post.likes_count ?? 0}</span>
-                        <span>💬 {post.comments_count ?? 0}</span>
-                        <span className="text-amber-300">🪙 {post.total_coins_received ?? 0}</span>
+                        <span className="inline-flex items-center gap-1"><IconHeart size={13} />{post.likes_count ?? 0}</span>
+                        <span className="inline-flex items-center gap-1"><IconComment size={13} />{post.comments_count ?? 0}</span>
+                        <span className="inline-flex items-center gap-1 text-amber-300"><IconCoin size={13} />{post.total_coins_received ?? 0}</span>
                       </div>
                     </div>
                   </button>
