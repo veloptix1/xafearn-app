@@ -18,6 +18,7 @@ export default function AdminEconomiePage() {
   const [ov, setOv] = useState<any>(null)
   const [settings, setSettings] = useState<Record<string, any>>({})
   const [cagnottes, setCagnottes] = useState<any[]>([])
+  const [pool, setPool] = useState<any>({ solde: 0, entrees: 0, sorties: 0, en_attente: 0 })
   const [cg, setCg] = useState({ title: '', description: '', entry_jetons: '50', fee_pct: '20', winners_count: '5', winners_share_pct: '80', consolation_title: '', consolation_link: '', consolation_count: '50', ends_at: '' })
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3000) }
 
@@ -28,6 +29,8 @@ export default function AdminEconomiePage() {
       supabase.from('cagnottes').select('*').order('created_at', { ascending: false }).limit(20),
     ])
     if (o.data) setOv(o.data)
+    const pl = await supabase.rpc('admin_pool_overview')
+    if (pl.data) setPool(pl.data)
     const map: Record<string, any> = {}
     ;(s.data || []).forEach((r: any) => { map[r.key] = r.value })
     setSettings(map)
@@ -44,6 +47,14 @@ export default function AdminEconomiePage() {
       setLoading(false)
     })()
   }, [supabase, router, load])
+
+  async function saveBonus(key: string, patch: any) {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('admin_bonus_save', { p: { [key]: patch } })
+    setBusy(false)
+    if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
+    showMsg('Bonus enregistré ✅'); void load()
+  }
 
   async function saveNetwork(patch: any) {
     setBusy(true)
@@ -121,6 +132,33 @@ export default function AdminEconomiePage() {
             <div className="bg-slate-50 rounded-xl p-3"><p className="text-lg font-black">{fmt(j.verse_gagnants)}</p><p className="text-[10px] text-slate-500 uppercase">Versé aux gagnants</p></div>
           </div>
           <p className="text-[11px] text-slate-500">Part distribuée des cagnottes : {j.part_distribuee_pct ?? 0}% de ce qui est encaissé.</p>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <p className="text-sm font-black text-slate-900">Fonds de récompenses</p>
+          <p className="text-[11px] text-slate-500">Chaque bonus est payé depuis ce fonds, alimenté par les activations Premium. Sans fonds, pas de versement.</p>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="bg-slate-50 rounded-xl p-2"><p className="text-base font-black">{fmt(pool.solde)}</p><p className="text-[9px] text-slate-500 uppercase">Disponible</p></div>
+            <div className="bg-slate-50 rounded-xl p-2"><p className="text-base font-black">{fmt(pool.entrees)}</p><p className="text-[9px] text-slate-500 uppercase">Entrées</p></div>
+            <div className="bg-slate-50 rounded-xl p-2"><p className="text-base font-black">{fmt(pool.sorties)}</p><p className="text-[9px] text-slate-500 uppercase">Versé</p></div>
+          </div>
+          <p className="text-[11px] text-slate-500">Bonus d&apos;inscription en attente de conditions : <b>{pool.en_attente ?? 0}</b></p>
+          <label className="flex items-center justify-between text-sm font-bold">Bonus d&apos;inscription actif
+            <input type="checkbox" checked={!!(settings.bonus_inscription || {}).enabled} onChange={(e) => saveBonus('bonus_inscription', { enabled: e.target.checked })} />
+          </label>
+          <label className="flex items-center justify-between text-sm font-bold">Exiger que le filleul soit Premium
+            <input type="checkbox" checked={!!(settings.bonus_inscription || {}).require_referee_premium} onChange={(e) => saveBonus('bonus_inscription', { require_referee_premium: e.target.checked })} />
+          </label>
+          <label className="flex items-center justify-between text-sm font-bold">Exiger un numéro de téléphone
+            <input type="checkbox" checked={!!(settings.bonus_inscription || {}).require_referee_phone} onChange={(e) => saveBonus('bonus_inscription', { require_referee_phone: e.target.checked })} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className={lab}>Montant bonus inscription (FCFA)</label><input defaultValue={(settings.bonus_inscription || {}).amount_fcfa} onBlur={(e) => saveBonus('bonus_inscription', { amount_fcfa: parseInt(e.target.value, 10) })} className={input} /></div>
+            <div><label className={lab}>Bonus quotidien (jetons)</label><input defaultValue={(settings.bonus_daily || {}).coins} onBlur={(e) => saveBonus('bonus_daily', { coins: parseInt(e.target.value, 10) })} className={input} /></div>
+          </div>
+          <label className="flex items-center justify-between text-sm font-bold">Bonus quotidien actif (Premium)
+            <input type="checkbox" checked={!!(settings.bonus_daily || {}).enabled} onChange={(e) => saveBonus('bonus_daily', { enabled: e.target.checked })} />
+          </label>
         </section>
 
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
