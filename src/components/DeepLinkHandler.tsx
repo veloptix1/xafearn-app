@@ -18,6 +18,16 @@ export default function DeepLinkHandler() {
         listener = await App.addListener('appUrlOpen', (data: { url: string }) => {
           console.log('Deep link reçu:', data.url)
 
+          // Lien web du site (getagriculture.store/...) : on ouvre la page correspondante dans l'app
+          try {
+            const u = new URL(data.url)
+            if (u.hostname === 'getagriculture.store' || u.hostname === 'www.getagriculture.store') {
+              const target = `${u.pathname}${u.search}${u.hash}`
+              router.push(target === '/' ? '/dashboard' : target)
+              return
+            }
+          } catch { /* lien non standard */ }
+
           if (data.url.includes('checkout')) {
             setTimeout(() => {
               router.push('/dashboard/reseau')

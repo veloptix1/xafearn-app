@@ -31,7 +31,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.xafearn.app" android:host="checkout" />
             </intent-filter>
-        </activity>
+                    <!-- Liens getagriculture.store : ouvrent directement l'application -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="getagriculture.store" />
+            </intent-filter>
+</activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"

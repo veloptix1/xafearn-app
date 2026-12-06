@@ -1,5 +1,6 @@
 'use client'
 
+import { SITE_URL } from '@/lib/config'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -253,7 +254,7 @@ export default function FormationsPage() {
       flash('Lien copié', 'success')
     } catch { /* annulé */ }
   }
-  const shareFormation = () => detail && share(`Découvre la formation « ${detail.formation.title} » sur XAFEARN`, `https://xafearn.com/series?f=${detail.formation.id}`)
+  const shareFormation = () => detail && share(`🎓 Découvre la formation « ${detail.formation.title} » sur XAFEARN.\nOuvre-la directement dans l'application 👇`, `${SITE_URL}/series?f=${encodeURIComponent(detail.formation.id)}`)
 
   const noticeBanner = notice && (
     <div className={`fixed left-1/2 -translate-x-1/2 z-[400] px-4 py-2.5 rounded-full text-sm font-bold shadow-xl max-w-[90%] text-center ${notice.tone === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`} style={{ top: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}>
@@ -309,7 +310,7 @@ export default function FormationsPage() {
       formation={detail.formation.title}
       code={detail.certificate_code}
       onClose={() => setShowCert(false)}
-      onShare={() => share(`J'ai terminé la formation « ${detail.formation.title} » sur XAFEARN 🎓 (certificat n° ${detail.certificate_code})`, 'https://xafearn.com')}
+      onShare={() => share(`🏆 J'ai terminé la formation « ${detail.formation.title} » sur XAFEARN ! (certificat n° ${detail.certificate_code})\nDécouvre-la directement dans l'application 👇`, SITE_URL)}
     />
   )
 
