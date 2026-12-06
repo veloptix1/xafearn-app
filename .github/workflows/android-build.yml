@@ -165,7 +165,7 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/empreinte.p12"
+          printf '%s' "$KS_B64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/empreinte.p12"
           {
             echo "## Empreinte SHA256 (à mettre dans assetlinks.json)"
             keytool -list -v -keystore "$RUNNER_TEMP/empreinte.p12" -storetype PKCS12 -storepass "$KS_PASS" -alias "${KS_ALIAS:-xafearn}" 2>/dev/null | grep "SHA256:" | sed 's/^ *//'
