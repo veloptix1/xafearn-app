@@ -13,29 +13,25 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 function drawBadge(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, w: number, h: number) {
-  const pad = Math.round(w * 0.035)
-  const logoH = Math.round(h * 0.07)
-  const fontSize = Math.round(logoH * 0.42)
+  // Petite marque discrète en haut à gauche, comme dans l'application
+  const pad = Math.round(Math.min(w, h) * 0.035)
+  const logoH = Math.round(h * 0.042)
+  const fontSize = Math.round(logoH * 0.62)
   ctx.save()
-  ctx.globalAlpha = 0.92
-  ctx.fillStyle = 'rgba(5,6,10,0.72)'
-  const text = 'XAFEARN'
-  ctx.font = `800 ${fontSize}px system-ui, sans-serif`
-  const textW = ctx.measureText(text).width
-  const boxW = (logo ? logoH * (logo.width / logo.height) : 0) + textW + pad * 2
-  const x = w - boxW - pad
-  const y = h - logoH - pad
-  ctx.beginPath()
-  ctx.roundRect(x, y, boxW, logoH + pad * 0.4, logoH / 2)
-  ctx.fill()
-  let cx = x + pad
+  ctx.globalAlpha = 0.85
+  ctx.shadowColor = 'rgba(0,0,0,0.45)'
+  ctx.shadowBlur = 4
+  let x = pad
+  const y = pad
   if (logo) {
-    ctx.drawImage(logo, cx, y + pad * 0.2, logoH * (logo.width / logo.height), logoH)
-    cx += logoH * (logo.width / logo.height) + pad * 0.5
+    const lw = logoH * (logo.width / logo.height)
+    ctx.drawImage(logo, x, y, lw, logoH)
+    x += lw + pad * 0.5
   }
-  ctx.fillStyle = '#ffffff'
+  ctx.font = `800 ${fontSize}px system-ui, sans-serif`
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, cx, y + (logoH + pad * 0.4) / 2)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('XAFEARN', x, y + logoH / 2)
   ctx.restore()
 }
 
