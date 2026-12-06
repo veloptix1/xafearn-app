@@ -167,6 +167,7 @@ export default function FilPage() {
   const share = async (it: Item) => {
     const r = await shareLink(`Publication de ${it.author} sur XAFEARN.\nOuvre-la directement dans l'application.`, `${SITE_URL}/fil#${it.id}`)
     if (r === 'copied') flash('Lien copié')
+    if (r === 'failed') flash('Partage impossible sur ce téléphone pour le moment')
   }
 
   const download = async (it: Item) => {

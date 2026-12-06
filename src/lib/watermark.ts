@@ -58,8 +58,18 @@ async function saveNative(blob: Blob, filename: string): Promise<boolean> {
       r.readAsDataURL(blob)
     })
     const written = await Filesystem.writeFile({ path: `XAFEARN/${filename}`, data: base64, directory: Directory.Cache, recursive: true })
-    await Share.share({ title: filename, text: 'XAFEARN', files: [written.uri], dialogTitle: 'Enregistrer dans la galerie' })
-    return true
+    // Enregistrement direct dans la galerie (sans feuille de partage)
+    try {
+      // @ts-ignore -- plugin installé avec : npm install @capacitor-community/media@^9
+      const { Media } = await import('@capacitor-community/media')
+      if (/\.(webm|mp4)$/i.test(filename)) await Media.saveVideo({ path: written.uri })
+      else await Media.savePhoto({ path: written.uri })
+      return true
+    } catch {
+      // Repli : feuille de partage du téléphone, qui permet d'enregistrer dans la galerie
+      await Share.share({ title: filename, text: 'XAFEARN', files: [written.uri], dialogTitle: 'Enregistrer dans la galerie' })
+      return true
+    }
   } catch (e: any) {
     // Dans l'application, on ne retombe pas sur le téléchargement du navigateur (il ne fonctionne pas ici) :
     // l'erreur exacte est remontée pour être affichée.
