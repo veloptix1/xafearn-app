@@ -56,7 +56,7 @@ export default function BuyCoinsPage() {
       // Paiement SoleasPay (Checkout) : activé par l'admin, avec validation manuelle
       const { data: co } = await supabase.rpc('get_checkout_config')
       setCheckout(co && co.enabled ? { apiKey: String(co.api_key), min: Number(co.min_amount), max: Number(co.max_amount) } : null)
-      setSettings({ ...base, soleasEnabled: !!(co && co.enabled) || base.soleasEnabled })
+      setSettings({ ...base, soleasEnabled: !!(co && co.enabled) })
       setRates(await loadCoinRates(supabase))
       setLoading(false)
     })()

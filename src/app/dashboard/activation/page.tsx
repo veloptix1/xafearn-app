@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
 import { useOnReturn } from '@/lib/useOnReturn'
+import { startSoleasPayRecharge, soleasPayEnabled } from '@/lib/soleaspay'
 import {
   DEFAULT_PAYMENT_SETTINGS,
   loadPaymentSettings,
@@ -47,7 +48,9 @@ export default function ActivationPage() {
       } = await supabase.auth.getSession()
       if (!session) return router.replace('/login')
       await refreshProfile()
-      setSettings(await loadPaymentSettings(supabase))
+      const base = await loadPaymentSettings(supabase)
+      // SoleasPay affiché seulement si le paiement intégré est activé par l'admin
+      setSettings({ ...base, soleasEnabled: await soleasPayEnabled(supabase) })
       setLoading(false)
     })()
   }, [supabase, router, refreshProfile])
@@ -77,8 +80,8 @@ export default function ActivationPage() {
         await openExternal(url)
         setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour activer ton compte.')
       } else {
-        await openExternal(settings.soleasLink)
-        setInfo("Ton paiement SoleasPay sera validé par l'équipe après réception. Tu recevras une notification dès que ton compte sera activé.")
+        await startSoleasPayRecharge(supabase, rechargeFor(price, balance))
+        setInfo("Ta recharge SoleasPay est en cours de validation. Une fois créditée sur ton solde, choisis « Mon solde » pour activer ton compte.")
       }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Paiement impossible.')

@@ -108,7 +108,7 @@ export default function AdminPaiementsPage() {
           </div>
 
           <Toggle on={leekEnabled} onChange={setLeekEnabled} label="LeekPay" sub="Mobile Money / carte, recharge automatique du solde" />
-          <Toggle on={soleasEnabled} onChange={setSoleasEnabled} label="SoleasPay" sub="Lien de paiement, validation manuelle" />
+          <Toggle on={soleasEnabled} onChange={setSoleasEnabled} label="SoleasPay" sub="Ancien lien : non utilisé. Active SoleasPay dans Admin > Recharges" />
 
           <div>
             <label className="block text-xs font-bold text-slate-600 uppercase mb-2">Lien de paiement SoleasPay</label>
