@@ -450,9 +450,9 @@ export default function ReseauPage() {
             {showGrid ? (
               <div className="grid grid-cols-2 gap-2 px-3 pb-24">
                 {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map((post) => (
-                  <button key={post.id} onClick={() => router.push(`/dashboard/reseau/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-slate-900 text-left shadow-md active:scale-[0.98] transition">
+                  <button key={post.id} onClick={() => router.push(`/dashboard/reseau/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-700 via-indigo-900 to-slate-900 text-left shadow-md active:scale-[0.98] transition">
                     {post.content_type === 'video' && post.image_url ? (
-                      <video src={post.image_url} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                      <video src={`${post.image_url}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
                     ) : post.content_type === 'image' && post.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={post.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
