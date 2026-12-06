@@ -183,14 +183,9 @@ export default function FilPage() {
       } else {
         flash('Rien à télécharger ici')
       }
-    } catch {
-      if (it.image_url) {
-        const a = document.createElement('a')
-        a.href = it.image_url
-        a.download = fileName(it, isVideo(it) ? 'mp4' : 'jpg')
-        a.click()
-        flash('Téléchargement lancé')
-      } else flash('Téléchargement impossible pour le moment')
+    } catch (e: any) {
+      // Erreur affichée telle quelle, pour savoir exactement ce qui bloque sur le téléphone
+      flash(`Enregistrement impossible : ${e?.message || 'erreur inconnue'}`)
     } finally {
       setDl(null)
     }

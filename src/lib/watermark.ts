@@ -60,7 +60,11 @@ async function saveNative(blob: Blob, filename: string): Promise<boolean> {
     const written = await Filesystem.writeFile({ path: `XAFEARN/${filename}`, data: base64, directory: Directory.Cache, recursive: true })
     await Share.share({ title: filename, text: 'XAFEARN', files: [written.uri], dialogTitle: 'Enregistrer dans la galerie' })
     return true
-  } catch {
+  } catch (e: any) {
+    // Dans l'application, on ne retombe pas sur le téléchargement du navigateur (il ne fonctionne pas ici) :
+    // l'erreur exacte est remontée pour être affichée.
+    const { Capacitor } = await import('@capacitor/core')
+    if (Capacitor.isNativePlatform()) throw new Error(e?.message || String(e))
     return false
   }
 }
