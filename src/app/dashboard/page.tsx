@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import NotificationBell from '@/components/NotificationBell'
+import CyberTile from '@/components/CyberTile'
 import WelcomePopup from '@/components/WelcomePopup'
 import BottomNav from '@/components/BottomNav'
 import MiningTeaser from '@/components/MiningTeaser'
@@ -297,6 +298,7 @@ export default function DashboardPage() {
                 <p className="text-sm font-black">🔄 Convertir mes jetons</p>
                 <p className="text-[10px] text-amber-50">Transforme tes jetons en FCFA sur ton solde</p>
               </Link>
+              <CyberTile />
               <Link href="/dashboard/cagnotte" className="block bg-gradient-to-r from-violet-500 to-indigo-600 text-white p-4 rounded-2xl shadow-sm active:scale-[0.99] transition">
                 <p className="text-sm font-black">🏆 Cagnottes</p>
                 <p className="text-[10px] text-indigo-50">Participe et tente de gagner des jetons et des récompenses</p>
