@@ -158,3 +158,15 @@ jobs:
           make_latest: ${{ inputs.publish && 'true' || 'false' }}
           body: |
             Build ${{ github.run_number }} — ${{ inputs.publish && 'version officielle' || 'pré-version de test (non publiée au public)' }}.
+
+      - name: Empreinte SHA256 de la signature (pour les liens)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/empreinte.p12"
+          {
+            echo "## Empreinte SHA256 (à mettre dans assetlinks.json)"
+            keytool -list -v -keystore "$RUNNER_TEMP/empreinte.p12" -storetype PKCS12 -storepass "$KS_PASS" -alias "${KS_ALIAS:-xafearn}" 2>/dev/null | grep "SHA256:" | sed 's/^ *//'
+          } >> "$GITHUB_STEP_SUMMARY"
