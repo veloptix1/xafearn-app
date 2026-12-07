@@ -120,13 +120,14 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-4 bg-slate-50">
-      <div className="w-full max-w-md">
+    <main className="min-h-dvh flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-sky-900 via-indigo-950 to-slate-950">
+      <div aria-hidden className="pointer-events-none absolute inset-0"><div className="absolute -top-24 -left-20 w-96 h-96 rounded-full bg-sky-500/25 blur-3xl animate-pulse" /><div className="absolute -bottom-28 -right-20 w-96 h-96 rounded-full bg-indigo-500/30 blur-3xl animate-pulse" /></div>
+      <div className="relative w-full max-w-md">
         <Link href="/" className="block text-center mb-6">
           <img src="/logo.png" alt="XAFEARN" className="h-10 w-auto object-contain mx-auto" />
         </Link>
         
-        <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm">
+        <div className="bg-white/95 backdrop-blur border border-white/60 p-6 rounded-3xl shadow-2xl shadow-sky-950/40">
           <h1 className="text-xl font-black text-slate-900 mb-1 text-center">Créer un compte</h1>
           <p className="text-slate-500 text-xs mb-5 text-center">Rejoins XAFEARN et commence à gagner.</p>
 
@@ -154,7 +155,7 @@ export default function SignupPage() {
                   const c = paysAfrique.find(p => p.code === e.target.value)
                   if (c) setSelectedCountry(c)
                 }} className="w-1/3 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm">
-                  {paysAfrique.map(p => <option key={p.code} value={p.code}>{p.indicatif}</option>)}
+                  {paysAfrique.map(p => <option key={p.code} value={p.code}>{p.nom} ({p.indicatif})</option>)}
                 </select>
                 <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="6 90 00 00 00" className="w-2/3 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm" />
               </div>
@@ -183,7 +184,7 @@ export default function SignupPage() {
 
             {error && <div className="text-red-500 text-[11px] text-center bg-red-50 p-2.5 rounded-lg font-medium">{error}</div>}
 
-            <button type="submit" disabled={loading} className="w-full py-3.5 bg-sky-500 text-white font-bold rounded-xl active:scale-95 disabled:opacity-50 transition shadow-md">
+            <button type="submit" disabled={loading} className="w-full py-3.5 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl active:scale-95 disabled:opacity-50 transition shadow-lg shadow-sky-500/30">
               {loading ? 'Création...' : "S'inscrire"}
             </button>
           </form>
