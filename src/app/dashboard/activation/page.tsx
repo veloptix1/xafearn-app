@@ -63,10 +63,10 @@ export default function ActivationPage() {
     if (!profile) return
     if (balance < price) return alert('Solde insuffisant. Recharge-le avec LeekPay ou SoleasPay.')
     if (!confirm(`Activer le compte pour ${price.toLocaleString('fr-FR')} FCFA ?`)) return
-    const { error } = await supabase.rpc('activate_premium_account', { p_user_id: profile.id })
-    if (error) return alert('Activation impossible : ' + error.message)
-    alert('Compte activé avec succès !')
-    setTimeout(() => router.push('/dashboard'), 1200)
+    const { data, error } = await supabase.rpc('request_premium_activation')
+    if (error || !data?.success) return alert('Demande impossible : ' + (error?.message || data?.error))
+    alert(data.message || 'Demande envoyée. Ton compte sera activé après validation.')
+    setInfo(data.message || 'Demande envoyée. Ton compte sera activé après validation.')
   }
 
   const handlePay = async () => {
