@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { IconHeart, IconComment, IconCoin } from '@/components/Icons'
+import { videoThumb } from '@/lib/cloudinary'
 
 type Item = { id: string; content_type: string; text_content: string | null; image_url: string | null; author: string; likes_count: number; comments_count: number; total_coins_received: number; created_at: string; user_id: string }
 const PAGE = 20
@@ -60,7 +61,12 @@ export default function AccueilPage() {
           {items.map((it) => (
             <button key={it.id} onClick={() => router.push(`/fil#${it.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-700 via-indigo-900 to-slate-900 text-left shadow-md active:scale-[0.98] transition">
               {it.content_type === 'video' && it.image_url ? (
-                <video src={`${it.image_url}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                <>{videoThumb(it.image_url) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={videoThumb(it.image_url) as string} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <video src={`${it.image_url}#t=0.1`} muted playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
+                )}</>
               ) : it.content_type === 'image' && it.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={it.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />

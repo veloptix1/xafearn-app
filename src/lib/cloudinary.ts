@@ -25,3 +25,14 @@ export async function uploadVideoToCloudinary(file: File): Promise<string> {
   // Livraison optimisée : taille et qualité adaptées, donc moins de données pour les lecteurs
   return url.replace('/video/upload/', '/video/upload/q_auto,w_720,c_limit/')
 }
+
+/**
+ * Vignette légère d'une vidéo Cloudinary : une image fixe (première seconde), sans télécharger la vidéo.
+ * Renvoie null si l'URL n'est pas une vidéo Cloudinary (ancienne vidéo hébergée sur Supabase).
+ */
+export function videoThumb(url: string | null | undefined): string | null {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return null
+  return url
+    .replace('/video/upload/', '/video/upload/so_0,w_480,c_fill,ar_9:14,f_jpg/')
+    .replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg')
+}

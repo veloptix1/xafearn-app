@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { PublicProfileView } from '@/components/PublicProfileView'
 import { createClient } from '@/lib/supabase/client'
 import { IconPlay, IconHeart, IconComment, IconCoin } from '@/components/Icons'
-import { cloudinaryReady, uploadVideoToCloudinary, MAX_VIDEO_BYTES } from '@/lib/cloudinary'
+import { cloudinaryReady, uploadVideoToCloudinary, MAX_VIDEO_BYTES, videoThumb } from '@/lib/cloudinary'
 import ReportButton from '@/components/ReportButton'
 import { SITE_URL } from '@/lib/config'
 
@@ -461,7 +461,12 @@ export default function ReseauPage() {
                 {posts.filter((p) => catFilter === 'all' || p.category === catFilter).map((post) => (
                   <button key={post.id} onClick={() => router.push(`/fil#${post.id}`)} className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-700 via-indigo-900 to-slate-900 text-left shadow-md active:scale-[0.98] transition">
                     {post.content_type === 'video' && post.image_url ? (
-                      <video src={`${post.image_url}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                      <>{videoThumb(post.image_url) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={videoThumb(post.image_url) as string} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                      ) : (
+                        <video src={`${post.image_url}#t=0.1`} muted playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
+                      )}</>
                     ) : post.content_type === 'image' && post.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={post.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
