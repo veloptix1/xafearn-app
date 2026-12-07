@@ -73,6 +73,7 @@ export default function SignupPage() {
           phone: fullPhone,
           country: selectedCountry.code,
           role: role,
+          referral_code: (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ref') : null) || null,
         }
       }
     })

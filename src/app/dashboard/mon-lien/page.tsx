@@ -2,129 +2,129 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Share } from '@capacitor/share'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import PageHeader from '@/components/PageHeader'
 import { SITE_URL } from '@/lib/config'
+import { shareLink, shareMessage } from '@/lib/share'
+import ReferralPlan from '@/components/ReferralPlan'
 
 export default function MonLienPage() {
-  const supabase = createClient()
   const router = useRouter()
-  const [profile, setProfile] = useState<any>(null)
+  const [supabase] = useState(() => createClient())
   const [loading, setLoading] = useState(true)
-  const [copied, setCopied] = useState(false)
-  const [network, setNetwork] = useState({ l1: 0, l2: 0, l3: 0, earnings: 0 })
+  const [code, setCode] = useState<string>('')
+  const [name, setName] = useState<string>('')
+  const [price, setPrice] = useState<number>(1000)
+  const [direct, setDirect] = useState<{ total: number; premium: number }>({ total: 0, premium: 0 })
+  const [toast, setToast] = useState<string | null>(null)
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600) }
 
   useEffect(() => {
-    async function load() {
+    (async () => {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return router.replace('/login')
-
-      const { data: prof } = await supabase.from('profiles').select('id, referral_code').eq('id', session.user.id).single()
-      setProfile(prof)
-
-      // Niveau 1
-      const { data: l1 } = await supabase.from('profiles').select('id').eq('referred_by', session.user.id)
-      const l1Ids = l1?.map(p => p.id) || []
-
-      // Niveau 2
-      let l2Ids: string[] = []
-      if (l1Ids.length > 0) {
-        const { data: l2 } = await supabase.from('profiles').select('id').in('referred_by', l1Ids)
-        l2Ids = l2?.map(p => p.id) || []
-      }
-
-      // Niveau 3
-      let l3Ids: string[] = []
-      if (l2Ids.length > 0) {
-        const { data: l3 } = await supabase.from('profiles').select('id').in('referred_by', l2Ids)
-        l3Ids = l3?.map(p => p.id) || []
-      }
-
-      // Gains
-      const { data: txs } = await supabase.from('transactions').select('amount').eq('user_id', session.user.id).like('type', 'referral%')
-
-      setNetwork({
-        l1: l1Ids.length, l2: l2Ids.length, l3: l3Ids.length,
-        earnings: txs?.reduce((sum, tx) => sum + Number(tx.amount), 0) || 0
-      })
+      const uid = session.user.id
+      const { data: prof } = await supabase.from('profiles').select('referral_code, full_name').eq('id', uid).single()
+      setCode(prof?.referral_code || '')
+      setName(prof?.full_name || '')
+      const { data: cfg } = await supabase.from('app_settings').select('value').eq('key', 'activation_price').maybeSingle()
+      if (cfg?.value) setPrice(Number(cfg.value) || 1000)
+      const { data: filleuls } = await supabase.from('profiles').select('is_premium').eq('referred_by', uid)
+      if (filleuls) setDirect({ total: filleuls.length, premium: filleuls.filter((f: any) => f.is_premium).length })
       setLoading(false)
-    }
-    load()
+    })()
   }, [supabase, router])
 
-  const referralLink = profile?.referral_code ? `${SITE_URL}/signup?ref=${profile.referral_code}` : ''
-
+  const link = code ? `${SITE_URL}/signup?ref=${code}` : ''
   const copy = async () => {
-    if (!referralLink) return
-    try {
-      await navigator.clipboard.writeText(referralLink)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      alert('Copie impossible. Utilise le bouton Partager.')
-    }
+    if (!link) return
+    try { await navigator.clipboard.writeText(link); flash('Lien copié') } catch { flash('Copie impossible : sélectionne le lien') }
   }
-
   const share = async () => {
-    if (!referralLink) return
-    try {
-      await Share.share({
-        title: 'Rejoins-moi sur XAFEARN',
-        text: 'Gagne de l\'argent en ligne avec XAFEARN. Inscris-toi avec mon lien :',
-        url: referralLink,
-        dialogTitle: 'Partager mon lien',
-      })
-    } catch {
-      // fenêtre de partage fermée : rien à faire
-    }
+    if (!link) return
+    const r = await shareLink(shareMessage.parrainage(), link)
+    if (r === 'failed') flash('Partage impossible sur ce téléphone')
   }
 
-  if (loading) return <div className="min-h-dvh flex items-center justify-center bg-slate-50"><div className="w-8 h-8 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin"></div></div>
+  if (loading) return <div className="min-h-dvh flex items-center justify-center bg-slate-50"><div className="w-8 h-8 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" /></div>
+
+  const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR')
 
   return (
-    <main className="min-h-dvh bg-slate-50 pb-6">
-      <PageHeader title="Mon Lien" backHref="/dashboard" />
+    <main className="min-h-dvh bg-slate-50 pb-32">
+      <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center gap-3" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}>
+        <Link href="/dashboard" className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
+        </Link>
+        <h1 className="font-black text-slate-900">Mon lien</h1>
+      </header>
 
-      <div className="p-4 max-w-md mx-auto space-y-4">
-        <div className="bg-emerald-500 rounded-3xl p-6 text-white text-center shadow-lg">
-          <p className="text-xs font-bold text-emerald-100 uppercase">Gains totaux</p>
-          <p className="text-4xl font-black">{network.earnings.toLocaleString('fr-FR')} F</p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <p className="text-xs font-bold text-slate-500 uppercase mb-2">Ton code</p>
-          <div className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-3 text-center mb-4">
-            <span className="text-xl font-black tracking-widest text-sky-600">{profile?.referral_code}</span>
+      <div className="px-4 pt-5 space-y-5 max-w-md mx-auto">
+        {/* Lien */}
+        <section className="rounded-3xl bg-gradient-to-br from-sky-500 via-indigo-600 to-indigo-800 text-white p-5 space-y-4 shadow-xl shadow-indigo-900/20">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-widest text-sky-100">Ton lien de parrainage</p>
+            <p className="text-sm text-white/80 mt-1">Partage-le. Chaque personne qui s&apos;inscrit et active son Premium te rapporte une commission.</p>
+          </div>
+          <div className="rounded-2xl bg-white/15 backdrop-blur px-4 py-3">
+            <p className="text-[11px] font-mono break-all text-white/90">{link || 'Lien indisponible'}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={copy} disabled={!referralLink} className="py-3 bg-sky-500 text-white font-bold rounded-xl active:scale-95 transition disabled:opacity-50">
-              {copied ? 'Lien copié !' : 'Copier mon lien'}
-            </button>
-            <button onClick={share} disabled={!referralLink} className="py-3 bg-emerald-500 text-white font-bold rounded-xl active:scale-95 transition disabled:opacity-50">
-              Partager
-            </button>
+            <button onClick={copy} disabled={!link} className="py-3 rounded-2xl bg-white text-indigo-700 font-black text-sm active:scale-95 transition disabled:opacity-50">Copier le lien</button>
+            <button onClick={share} disabled={!link} className="py-3 rounded-2xl bg-white/20 text-white font-black text-sm active:scale-95 transition disabled:opacity-50">Partager</button>
           </div>
-        </div>
+          <p className="text-[11px] text-white/70">Code : <span className="font-mono font-black text-white">{code || '—'}</span></p>
+        </section>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <p className="font-bold text-slate-900 mb-3">Mes niveaux</p>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="bg-sky-50 rounded-xl p-3 text-center border border-sky-100">
-              <p className="text-2xl font-black text-sky-600">{network.l1}</p>
-              <p className="text-[10px] font-bold text-slate-500">Niveau 1</p>
-            </div>
-            <div className="bg-indigo-50 rounded-xl p-3 text-center border border-indigo-100">
-              <p className="text-2xl font-black text-indigo-600">{network.l2}</p>
-              <p className="text-[10px] font-bold text-slate-500">Niveau 2</p>
-            </div>
-            <div className="bg-purple-50 rounded-xl p-3 text-center border border-purple-100">
-              <p className="text-2xl font-black text-purple-600">{network.l3}</p>
-              <p className="text-[10px] font-bold text-slate-500">Niveau 3</p>
-            </div>
+        {/* Mes filleuls */}
+        <section className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-white border border-slate-200 p-4">
+            <p className="text-[11px] font-black text-slate-500 uppercase">Filleuls directs</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{direct.total}</p>
           </div>
-        </div>
+          <div className="rounded-2xl bg-white border border-slate-200 p-4">
+            <p className="text-[11px] font-black text-slate-500 uppercase">Déjà Premium</p>
+            <p className="text-2xl font-black text-emerald-600 mt-1">{direct.premium}</p>
+          </div>
+        </section>
+
+        {/* Gains par niveau */}
+        <section className="space-y-3">
+          <div>
+            <h2 className="font-black text-slate-900">Ce que tu gagnes par niveau</h2>
+            <p className="text-xs text-slate-500">Sur chaque activation Premium de ton réseau (prix actuel : {fmt(price)} FCFA)</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              { n: 1, pct: 50, t: 'Directs' },
+              { n: 2, pct: 25, t: 'Niveau 2' },
+              { n: 3, pct: 10, t: 'Niveau 3' },
+            ].map((l) => (
+              <div key={l.n} className="rounded-2xl bg-white border border-slate-200 p-3">
+                <p className="text-[10px] font-black text-slate-500 uppercase">{l.t}</p>
+                <p className="text-lg font-black text-indigo-600 mt-1">{l.pct}%</p>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">+{fmt((price * l.pct) / 100)} F</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Plan détaillé avec schéma */}
+        <ReferralPlan price={price} />
+
+        {/* Conditions */}
+        <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2">
+          <p className="font-black text-slate-900 text-sm">Comment ça marche</p>
+          <ol className="space-y-2 text-xs text-slate-600 list-decimal pl-4">
+            <li>Ton proche s&apos;inscrit avec ton lien.</li>
+            <li>Il active son compte Premium.</li>
+            <li>Ta commission est versée sur ton solde après validation de l&apos;équipe.</li>
+          </ol>
+          <p className="text-[11px] text-slate-500">Un parrain reçoit une commission seulement s&apos;il est lui-même Premium.</p>
+        </section>
       </div>
+
+      {toast && <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[300] px-5 py-3 bg-slate-900 text-white text-sm font-bold rounded-full shadow-xl">{toast}</div>}
     </main>
   )
 }

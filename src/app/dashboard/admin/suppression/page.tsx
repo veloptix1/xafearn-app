@@ -43,6 +43,28 @@ export default function AdminSuppressionPage() {
     })()
   }, [supabase, router, load])
 
+  async function freeStorage() {
+    const d = parseInt(days || '2', 10)
+    const { data: list, error: e1 } = await supabase.rpc('admin_storage_candidates', { p_days: d })
+    if (e1) return showMsg('Erreur : ' + e1.message)
+    const items: { id: string; path: string }[] = Array.isArray(list) ? list : []
+    if (items.length === 0) return showMsg('Aucune preuve refusée à libérer.')
+    if (!confirm(`Supprimer définitivement ${items.length} vidéo(s) de preuves refusées de plus de ${d} jour(s) ? Les lignes correspondantes seront retirées.`)) return
+    setBusy(true)
+    let removed = 0
+    for (let i = 0; i < items.length; i += 100) {
+      const chunk = items.slice(i, i + 100).map((x) => x.path).filter(Boolean)
+      const { data, error } = await supabase.storage.from('proof-videos').remove(chunk)
+      if (error) { setBusy(false); return showMsg('Suppression des fichiers impossible : ' + error.message) }
+      removed += data?.length ?? chunk.length
+    }
+    const { data: purge, error: e2 } = await supabase.rpc('admin_purge', { p_kind: 'preuves_refusees', p_days: d })
+    setBusy(false)
+    if (e2 || !purge?.success) return showMsg('Fichiers supprimés, lignes non retirées : ' + (e2?.message || purge?.error))
+    showMsg(`${removed} fichier(s) supprimé(s), stockage libéré`)
+    void load()
+  }
+
   async function purge(key: string, label: string) {
     const n = counts[key] ?? 0
     if (n === 0) return showMsg('Rien à supprimer pour ce type.')
@@ -87,6 +109,12 @@ export default function AdminSuppressionPage() {
             <span className="text-sm text-slate-600">jours (0 = tout)</span>
             <button onClick={load} className="ml-auto px-3 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg">Actualiser</button>
           </div>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <p className="text-sm font-black text-slate-900">Libérer le stockage</p>
+          <p className="text-[11px] text-slate-500">Supprime les vidéos des preuves refusées plus anciennes que le délai ci-dessus, et retire leurs lignes.</p>
+          <button onClick={freeStorage} disabled={busy} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50">Libérer le stockage</button>
         </section>
 
         {TYPES.map((t) => (
