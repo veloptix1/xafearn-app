@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
-import PaymentMethodPicker from '@/components/PaymentMethodPicker'
+import PaymentChannels, { type Route } from '@/components/PaymentChannels'
+import ReferralPlan from '@/components/ReferralPlan'
 import { useOnReturn } from '@/lib/useOnReturn'
 import { startSoleasPayRecharge, soleasPayEnabled } from '@/lib/soleaspay'
 import {
@@ -27,6 +28,7 @@ export default function ActivationPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [settings, setSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
   const [method, setMethod] = useState<PaymentMethod>('balance')
+  const [route, setRoute] = useState<Route | null>(null)
   const [processing, setProcessing] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -75,13 +77,17 @@ export default function ActivationPage() {
     try {
       if (method === 'balance') {
         await activateWithBalance()
-      } else if (method === 'leekpay') {
+      } else if (route) {
+        const { data: ok } = await supabase.rpc('payment_route_ok', { p_channel: route.channel, p_country: route.country, p_network: route.network })
+        if (!ok) { alert('Ce canal n\'est pas disponible pour ce pays ou ce réseau pour le moment.'); return }
+        if (method === 'leekpay') {
         const url = await startLeekPay(rechargeFor(price, balance), 'Activation Premium XAFEARN')
         await openExternal(url)
         setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour activer ton compte.')
       } else {
         await startSoleasPayRecharge(supabase, rechargeFor(price, balance))
-        setInfo("Ta recharge SoleasPay est en cours de validation. Une fois créditée sur ton solde, choisis « Mon solde » pour activer ton compte.")
+        setInfo("Ta recharge est en cours de validation. Une fois créditée sur ton solde, choisis « Mon solde » pour activer ton compte.")
+      }
       }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Paiement impossible.')
@@ -124,7 +130,9 @@ export default function ActivationPage() {
             <div className="w-full py-4 bg-emerald-50 text-emerald-600 font-bold rounded-xl text-center border border-emerald-200">✅ Ton compte est déjà activé</div>
           ) : (
             <div className="space-y-4">
-              <PaymentMethodPicker amount={price} balance={balance} settings={settings} value={method} onChange={setMethod} />
+              <ReferralPlan price={price} />
+              <div className="h-4" />
+              <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
               {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
               <button
                 onClick={handlePay}
@@ -137,13 +145,7 @@ export default function ActivationPage() {
           )}
         </div>
 
-        {settings.soleasEnabled && (
-          <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl">
-            <p className="text-xs text-amber-800 leading-relaxed">
-              💡 Le paiement par <strong>SoleasPay</strong> est validé manuellement par l&apos;équipe après réception.
-            </p>
-          </div>
-        )}
+
       </div>
     </main>
   )
