@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import CountryPicker from '@/components/CountryPicker'
 import { createClient } from '@/lib/supabase/client'
 
 
@@ -151,12 +152,7 @@ export default function SignupPage() {
             <div>
               <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Téléphone</label>
               <div className="flex gap-2">
-                <select value={selectedCountry.code} onChange={(e) => {
-                  const c = paysAfrique.find(p => p.code === e.target.value)
-                  if (c) setSelectedCountry(c)
-                }} className="w-1/3 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm">
-                  {paysAfrique.map(p => <option key={p.code} value={p.code}>{p.nom} ({p.indicatif})</option>)}
-                </select>
+                <CountryPicker countries={paysAfrique} value={selectedCountry} onChange={setSelectedCountry} className="w-1/3" />
                 <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="6 90 00 00 00" className="w-2/3 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-sky-500 outline-none text-slate-900 text-sm" />
               </div>
             </div>
