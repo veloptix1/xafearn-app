@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { homeRoute } from '@/lib/home'
 
 /* ───────────── Animations (CSS, légères, désactivées si l'utilisateur les refuse) ───────────── */
 const KEYFRAMES = `
@@ -174,7 +175,7 @@ export default function OnboardingPage() {
   // Un membre déjà connecté va directement dans son espace
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace('/dashboard')
+      if (data.session) homeRoute(supabase).then((r) => router.replace(r))
       else setChecking(false)
     })
   }, [supabase, router])

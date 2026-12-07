@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { homeRoute } from '@/lib/home'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -68,7 +69,7 @@ export default function LoginPage() {
       await supabase.rpc('record_login', { p_device_key: getDeviceKey(), p_label: getDeviceLabel() })
     } catch { /* silencieux */ }
 
-    router.push('/dashboard')
+    router.push(await homeRoute(supabase))
     router.refresh()
   }
 

@@ -19,6 +19,7 @@ export default function AdminEconomiePage() {
   const [settings, setSettings] = useState<Record<string, any>>({})
   const [cagnottes, setCagnottes] = useState<any[]>([])
   const [pool, setPool] = useState<any>({ solde: 0, entrees: 0, sorties: 0, en_attente: 0 })
+  const [homePage, setHomePage] = useState<string>('dashboard')
   const [cg, setCg] = useState({ title: '', description: '', entry_jetons: '50', fee_pct: '20', winners_count: '5', winners_share_pct: '80', consolation_title: '', consolation_link: '', consolation_count: '50', ends_at: '' })
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3000) }
 
@@ -29,6 +30,8 @@ export default function AdminEconomiePage() {
       supabase.from('cagnottes').select('*').order('created_at', { ascending: false }).limit(20),
     ])
     if (o.data) setOv(o.data)
+    const hp = await supabase.rpc('get_app_home')
+    if (hp.data) setHomePage(hp.data.page)
     const pl = await supabase.rpc('admin_pool_overview')
     if (pl.data) setPool(pl.data)
     const map: Record<string, any> = {}
@@ -54,6 +57,15 @@ export default function AdminEconomiePage() {
     setBusy(false)
     if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
     showMsg('Bonus enregistré ✅'); void load()
+  }
+
+  async function saveHome(page: 'accueil' | 'dashboard') {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('admin_app_home_save', { p_page: page })
+    setBusy(false)
+    if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
+    setHomePage(page)
+    showMsg('Page d\'ouverture enregistrée ✅')
   }
 
   async function saveNetwork(patch: any) {
@@ -159,6 +171,15 @@ export default function AdminEconomiePage() {
           <label className="flex items-center justify-between text-sm font-bold">Bonus quotidien actif (Premium)
             <input type="checkbox" checked={!!(settings.bonus_daily || {}).enabled} onChange={(e) => saveBonus('bonus_daily', { enabled: e.target.checked })} />
           </label>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <p className="text-sm font-black text-slate-900">Page d&apos;ouverture de l&apos;app</p>
+          <p className="text-[11px] text-slate-500">Ce qui s&apos;affiche à chaque ouverture de l&apos;app pour les membres connectés.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => saveHome('accueil')} className={`py-3 rounded-xl text-sm font-bold ${homePage === 'accueil' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>Grille des publications</button>
+            <button onClick={() => saveHome('dashboard')} className={`py-3 rounded-xl text-sm font-bold ${homePage === 'dashboard' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>Tableau de bord</button>
+          </div>
         </section>
 
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">

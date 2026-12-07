@@ -17,6 +17,7 @@ export default function BottomNav() {
     '/conditions',
     '/confidentialite',
     '/dashboard/reseau', // On cache sur la page réseau (demandé précédemment)
+    '/accueil',
   ]
 
   // Sections entières où la nav est cachée (ex: messagerie plein écran)

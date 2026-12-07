@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import CountryPicker from '@/components/CountryPicker'
+import { homeRoute } from '@/lib/home'
 import { createClient } from '@/lib/supabase/client'
 
 
@@ -94,7 +95,7 @@ export default function SignupPage() {
         const { getDeviceKey, getDeviceLabel } = await import('@/lib/device')
         await supabase.rpc('record_login', { p_device_key: getDeviceKey(), p_label: getDeviceLabel() })
       } catch { /* silencieux */ }
-      router.replace('/dashboard')
+      router.replace(await homeRoute(supabase))
       return
     }
 
