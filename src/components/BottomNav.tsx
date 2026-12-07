@@ -47,27 +47,38 @@ export default function BottomNav() {
 
   return (
     <>
-    {/* Espace réservé : évite que le contenu passe sous la barre (seulement quand elle est visible) */}
-    <div aria-hidden className="md:hidden" style={{ height: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }} />
+    {/* Espace réservé : le contenu ne passe pas sous la barre flottante */}
+    <div aria-hidden className="md:hidden" style={{ height: 'calc(6rem + env(safe-area-inset-bottom, 0px))' }} />
     <nav
-      className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-2 pt-3 flex justify-around items-start z-50 md:hidden shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
-      style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+      className="fixed inset-x-3 z-50 md:hidden"
+      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+      aria-label="Navigation principale"
     >
-      {navItems.map((item) => {
-        const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
-        return (
-          <Link 
-            key={item.href} 
-            href={item.href} 
-            className={`flex flex-col items-center gap-1 flex-1 py-1 transition-all duration-200 ${
-              isActive ? 'text-sky-600 scale-105' : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
-            {item.icon}
-            <span className={`text-[10px] ${isActive ? 'font-black' : 'font-medium'}`}>{item.label}</span>
-          </Link>
-        )
-      })}
+      <div className="mx-auto max-w-md rounded-[28px] bg-white/90 backdrop-blur-xl border border-white/70 shadow-[0_12px_40px_-8px_rgba(15,23,42,0.35)] px-2 py-2 flex items-center justify-between gap-1">
+        {navItems.map((item) => {
+          const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all duration-300 active:scale-95"
+            >
+              <span
+                className={`flex items-center justify-center w-11 h-8 rounded-full transition-all duration-300 ${
+                  isActive
+                    ? 'bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/40'
+                    : 'text-slate-400'
+                }`}
+              >
+                {item.icon}
+              </span>
+              <span className={`text-[10px] leading-none transition-colors ${isActive ? 'font-black text-sky-600' : 'font-semibold text-slate-400'}`}>
+                {item.label}
+              </span>
+            </Link>
+          )
+        })}
+      </div>
     </nav>
     </>
   )
