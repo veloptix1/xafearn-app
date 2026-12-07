@@ -197,7 +197,7 @@ export default function ReseauPage() {
       video.preload = 'metadata'
       video.onloadedmetadata = async () => {
         window.URL.revokeObjectURL(video.src)
-        if (video.duration > 25) return showToast('La vidéo ne doit pas dépasser 25 secondes.', 'error')
+        if (video.duration > 120) return showToast('La vidéo ne doit pas dépasser 2 minutes.', 'error')
         await uploadPost()
       }
       video.src = URL.createObjectURL(newMedia)
@@ -211,7 +211,7 @@ export default function ReseauPage() {
     try {
       let mediaUrl = null
       if (newMedia) {
-        if (mediaType === 'video' && newMedia.size > MAX_VIDEO_BYTES) throw new Error('Vidéo trop lourde (20 Mo maximum).')
+        if (mediaType === 'video' && newMedia.size > MAX_VIDEO_BYTES) throw new Error('Vidéo trop lourde (100 Mo maximum).')
         if (mediaType === 'video' && cloudinaryReady()) {
           // Vidéos : Cloudinary (diffusion rapide, moins de données)
           mediaUrl = await uploadVideoToCloudinary(newMedia)

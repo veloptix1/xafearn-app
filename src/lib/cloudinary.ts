@@ -1,7 +1,7 @@
 // Envoi des vidéos du réseau vers Cloudinary (même préréglage que les formations).
 // La livraison est optimisée à la lecture : 720 px maximum, qualité adaptée au téléphone.
 
-export const MAX_VIDEO_BYTES = 20 * 1024 * 1024
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 export function cloudinaryReady(): boolean {
   return !!(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME && process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET)
