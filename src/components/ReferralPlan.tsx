@@ -27,11 +27,11 @@ export default function ReferralPlan() {
   ]
 
   return (
-    <section className="rounded-3xl border border-slate-200 p-5 space-y-5" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
+    <section className="rounded-3xl border border-slate-200 p-5 space-y-5" style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: '#f8fafc', border: '1px solid rgba(255,255,255,0.1)' }}>
       <div className="space-y-1">
-        <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: '#0284c7' }}>Parrainage à 3 niveaux</p>
-        <h2 className="text-lg font-black leading-snug" style={{ color: '#0f172a' }}>Chaque activation de ton réseau te rapporte</h2>
-        <p className="text-xs" style={{ color: '#64748b' }}>Quand un membre active son Premium ({fmt(plan.price)} F), les parrains au-dessus de lui reçoivent un montant fixe.</p>
+        <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: '#38bdf8' }}>Parrainage à 3 niveaux</p>
+        <h2 className="text-lg font-black leading-snug" style={{ color: '#f8fafc' }}>Chaque activation de ton réseau te rapporte</h2>
+        <p className="text-xs" style={{ color: '#94a3b8' }}>Quand un membre active son Premium ({fmt(plan.price)} F), les parrains au-dessus de lui reçoivent un montant fixe.</p>
       </div>
 
       {/* Schéma */}
@@ -55,12 +55,12 @@ export default function ReferralPlan() {
       </div>
 
       {/* Montants fixes */}
-      <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+      <div className="rounded-2xl border divide-y overflow-hidden" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
         {levels.map((l) => (
-          <div key={l.n} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3" style={{ backgroundColor: '#ffffff' }}>
+          <div key={l.n} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
             <div className="min-w-0">
-              <p className="text-sm font-black" style={{ color: '#0f172a' }}>Niveau {l.n}</p>
-              <p className="text-[11px]" style={{ color: '#64748b' }}>{l.label}</p>
+              <p className="text-sm font-black" style={{ color: '#f8fafc' }}>Niveau {l.n}</p>
+              <p className="text-[11px]" style={{ color: '#94a3b8' }}>{l.label}</p>
             </div>
             <div className="text-right">
               <p className="text-base font-black" style={{ color: l.color }}>+{fmt(l.amount)} F</p>
@@ -71,16 +71,16 @@ export default function ReferralPlan() {
       </div>
 
       {/* Exemple */}
-      <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
+      <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)' }}>
         <p className="text-xs font-black" style={{ color: '#b45309' }}>Exemple</p>
-        <p className="text-xs leading-relaxed" style={{ color: '#334155' }}>
+        <p className="text-xs leading-relaxed" style={{ color: '#cbd5e1' }}>
           Ali, ton filleul direct, active son Premium : tu reçois <b>+{fmt(plan.l1)} F</b>.
           Si Ali a lui-même un filleul Premium, tu reçois <b>+{fmt(plan.l2)} F</b> sur son activation, puis <b>+{fmt(plan.l3)} F</b> au troisième niveau.
         </p>
-        <p className="text-xs" style={{ color: '#64748b' }}>4 filleuls directs qui activent chacun leur Premium : <b style={{ color: '#0f172a' }}>+{fmt(plan.l1 * 4)} F</b>.</p>
+        <p className="text-xs" style={{ color: '#94a3b8' }}>4 filleuls directs qui activent chacun leur Premium : <b style={{ color: '#f8fafc' }}>+{fmt(plan.l1 * 4)} F</b>.</p>
       </div>
 
-      <ul className="space-y-2 text-xs" style={{ color: '#475569' }}>
+      <ul className="space-y-2 text-xs" style={{ color: '#cbd5e1' }}>
         <li>• Le montant est versé quand ton filleul active son Premium, après validation de l&apos;équipe.</li>
         <li>• Un parrain reçoit seulement s&apos;il est lui-même Premium.</li>
         <li>• Chaque versement apparaît dans ton historique.</li>

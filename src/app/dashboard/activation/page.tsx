@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader'
 import PaymentChannels, { type Route } from '@/components/PaymentChannels'
 import ReferralPlan from '@/components/ReferralPlan'
 import { useOnReturn } from '@/lib/useOnReturn'
-import { startSoleasPayRecharge, soleasPayEnabled } from '@/lib/soleaspay'
+import { startSoleasPayForReference, soleasPayEnabled } from '@/lib/soleaspay'
 import {
   DEFAULT_PAYMENT_SETTINGS,
   loadPaymentSettings,
@@ -78,16 +78,15 @@ export default function ActivationPage() {
       if (method === 'balance') {
         await activateWithBalance()
       } else if (route) {
-        const { data: ok } = await supabase.rpc('payment_route_ok', { p_channel: route.channel, p_country: route.country, p_network: route.network })
-        if (!ok) { alert('Ce canal n\'est pas disponible pour ce pays ou ce réseau pour le moment.'); return }
+        const { data, error } = await supabase.rpc('request_premium_activation_payment', { p_channel: route.channel, p_country: route.country, p_network: route.network })
+        if (error || !data?.success) { alert(data?.error || error?.message || 'Demande impossible'); return }
         if (method === 'leekpay') {
-        const url = await startLeekPay(rechargeFor(price, balance), 'Activation Premium XAFEARN')
-        await openExternal(url)
-        setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour activer ton compte.')
-      } else {
-        await startSoleasPayRecharge(supabase, rechargeFor(price, balance))
-        setInfo("Ta recharge est en cours de validation. Une fois créditée sur ton solde, choisis « Mon solde » pour activer ton compte.")
-      }
+          const url = await startLeekPay(data.amount, `Activation Premium ${data.reference}`)
+          await openExternal(url)
+        } else {
+          await startSoleasPayForReference(supabase, data.amount, data.reference)
+        }
+        setInfo(`Demande envoyée. Référence ${data.reference}. Dès que le paiement est reçu, l'équipe valide ton activation.`)
       }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Paiement impossible.')

@@ -7,12 +7,11 @@ import { createClient } from '@/lib/supabase/client'
 import { SITE_URL } from '@/lib/config'
 import { shareLink, shareMessage } from '@/lib/share'
 import ReferralPlan from '@/components/ReferralPlan'
-import GoldTiers from '@/components/GoldTiers'
 
 // Thème clair fixe : la page ne change pas avec le mode sombre du téléphone
-const LIGHT = { backgroundColor: '#f8fafc', color: '#0f172a' } as const
-const CARD = { backgroundColor: '#ffffff', color: '#0f172a', border: '1px solid #e2e8f0' } as const
-const MUTED = { color: '#64748b' } as const
+const LIGHT = { background: 'linear-gradient(180deg,#0c4a6e 0%,#0f172a 45%,#0b1020 100%)', color: '#f8fafc' } as const
+const CARD = { backgroundColor: 'rgba(255,255,255,0.05)', color: '#f8fafc', border: '1px solid rgba(255,255,255,0.1)' } as const
+const MUTED = { color: '#94a3b8' } as const
 
 type Fil = { name: string; premium: boolean; joined: string }
 type Summary = { pending_fcfa: number; pending_count: number; premium_count: number; per_referral: number; filleuls: Fil[] }
@@ -104,10 +103,10 @@ export default function MonLienPage() {
   return (
     <main className="min-h-dvh pb-32 overflow-x-hidden" style={LIGHT}>
       <header className="sticky top-0 z-20 px-4 py-3 flex items-center gap-3" style={{ ...CARD, borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderRadius: 0, paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}>
-        <Link href="/dashboard" className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: '#f1f5f9', color: '#334155' }}>
+        <Link href="/dashboard" className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(255,255,255,0.06)', color: '#cbd5e1' }}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
         </Link>
-        <h1 className="font-black" style={{ color: '#0f172a' }}>Mon lien</h1>
+        <h1 className="font-black" style={{ color: '#f8fafc' }}>Mon lien</h1>
       </header>
 
       <div className="px-4 pt-5 space-y-5 max-w-md mx-auto">
@@ -145,7 +144,7 @@ export default function MonLienPage() {
         {/* Retrait */}
         <section className="rounded-3xl p-5 space-y-4" style={CARD}>
           <div>
-            <h2 className="font-black" style={{ color: '#0f172a' }}>Retirer mes gains</h2>
+            <h2 className="font-black" style={{ color: '#f8fafc' }}>Retirer mes gains</h2>
             <p className="text-[11px]" style={MUTED}>Minimum {fmt(wd?.minimum ?? 2000)} F. Le montant est bloqué dès la demande.</p>
           </div>
           {wd?.pending ? (
@@ -158,7 +157,7 @@ export default function MonLienPage() {
               {!wd?.has_phone && <p className="text-xs" style={{ color: '#be123c' }}>Ajoute ton numéro de téléphone pour retirer.</p>}
               {wd && !wd.account_ok && <p className="text-xs" style={{ color: '#b45309' }}>Ton compte doit être ouvert depuis au moins 72 h pour retirer.</p>}
               <div className="flex gap-2">
-                <input inputMode="numeric" value={wdAmount} onChange={(e) => setWdAmount(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Montant en FCFA" className="flex-1 min-w-0 rounded-xl px-3 py-3 text-sm outline-none" style={{ border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#0f172a' }} />
+                <input inputMode="numeric" value={wdAmount} onChange={(e) => setWdAmount(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Montant en FCFA" className="flex-1 min-w-0 rounded-xl px-3 py-3 text-sm outline-none" style={{ border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#f8fafc' }} />
                 <button onClick={requestWithdraw} disabled={wdBusy || !wd?.has_phone || !wd?.account_ok} className="shrink-0 px-4 rounded-xl font-black text-sm disabled:opacity-40 active:scale-95 transition" style={{ backgroundColor: '#0ea5e9', color: '#ffffff' }}>{wdBusy ? '…' : 'Retirer'}</button>
               </div>
             </>
@@ -188,21 +187,9 @@ export default function MonLienPage() {
           </section>
         )}
 
-        {/* Paliers Gold : machines */}
-        <section className="space-y-3">
-          <div className="flex items-end justify-between">
-            <div>
-              <h2 className="font-black" style={{ color: '#0f172a' }}>Machines Gold</h2>
-              <p className="text-[11px]" style={MUTED}>{count} filleul(s) direct(s) Premium</p>
-            </div>
-            {nextTier && <p className="text-[11px]" style={MUTED}>Prochaine : {nextTier.name}</p>}
-          </div>
-          <GoldTiers onChanged={load} />
-        </section>
-
         {/* Filleuls */}
         <section className="space-y-3">
-          <h2 className="font-black" style={{ color: '#0f172a' }}>Mes filleuls directs</h2>
+          <h2 className="font-black" style={{ color: '#f8fafc' }}>Mes filleuls directs</h2>
           {(summary?.filleuls || []).length === 0 && <p className="text-sm py-4" style={MUTED}>Partage ton lien pour voir tes filleuls ici.</p>}
           <ul className="space-y-2">
             {(summary?.filleuls || []).map((f, i) => (

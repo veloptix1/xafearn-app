@@ -42,3 +42,29 @@ export async function soleasPayEnabled(supabase: any): Promise<boolean> {
   const { data } = await supabase.rpc('get_checkout_config')
   return !!(data && data.enabled)
 }
+
+/** Paiement SoleasPay pour une demande d'activation déjà créée : la référence XAF-ACT-… sert d'identifiant de commande. */
+export async function startSoleasPayForReference(supabase: any, amount: number, reference: string): Promise<void> {
+  const { data: co } = await supabase.rpc('get_checkout_config')
+  if (!co?.enabled || !co?.api_key) throw new Error('Le paiement par ce canal est indisponible pour le moment.')
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = 'https://pay.soleaspay.com'
+  const fields: Record<string, string> = {
+    apiKey: co.api_key,
+    amount: String(Math.round(amount)),
+    currency: 'XAF',
+    orderId: reference,
+    description: `Activation Premium ${reference}`,
+    shopName: 'XAFEARN',
+    successUrl: `${SITE_URL}/dashboard/activation`,
+    failureUrl: `${SITE_URL}/dashboard/activation`,
+  }
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement('input')
+    input.type = 'hidden'; input.name = name; input.value = value
+    form.appendChild(input)
+  }
+  document.body.appendChild(form)
+  form.submit()
+}
