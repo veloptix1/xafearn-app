@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { SITE_URL } from '@/lib/config'
 import { shareLink, shareMessage } from '@/lib/share'
 import ReferralPlan from '@/components/ReferralPlan'
+import GoldTiers from '@/components/GoldTiers'
 
 // Thème clair fixe : la page ne change pas avec le mode sombre du téléphone
 const LIGHT = { backgroundColor: '#f8fafc', color: '#0f172a' } as const
@@ -187,43 +188,16 @@ export default function MonLienPage() {
           </section>
         )}
 
-        {/* Paliers Gold */}
+        {/* Paliers Gold : machines */}
         <section className="space-y-3">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="font-black" style={{ color: '#0f172a' }}>Paliers Gold</h2>
+              <h2 className="font-black" style={{ color: '#0f172a' }}>Machines Gold</h2>
               <p className="text-[11px]" style={MUTED}>{count} filleul(s) direct(s) Premium</p>
             </div>
-            {nextTier && <p className="text-[11px]" style={MUTED}>Prochain : {nextTier.name}</p>}
+            {nextTier && <p className="text-[11px]" style={MUTED}>Prochaine : {nextTier.name}</p>}
           </div>
-          {nextTier && (
-            <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: '#e2e8f0' }}>
-              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progress}%`, background: 'linear-gradient(90deg,#0ea5e9,#f59e0b)' }} />
-            </div>
-          )}
-          {tiers.map((t) => (
-            <article key={t.num} className="rounded-2xl p-4" style={{ background: TIER_BG[t.num] || TIER_BG[1], color: '#ffffff', opacity: t.reached ? 1 : 0.55 }}>
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="shrink-0 w-12 h-12 rounded-full flex items-center justify-center font-black text-lg" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>{t.name.charAt(0)}</div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>Palier {t.num}</p>
-                  <p className="font-black truncate">{t.name} · {fmt(t.reward)} F</p>
-                  <p className="text-[11px] truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>{t.reached ? t.tagline : `Encore ${fmt(t.threshold - count)} filleul(s) direct(s)`}</p>
-                </div>
-              </div>
-              <div className="mt-3">
-                {t.paid ? (
-                  <span className="inline-block text-[11px] font-black px-3 py-1.5 rounded-full" style={{ backgroundColor: 'rgba(0,0,0,0.2)' }}>Récupéré</span>
-                ) : t.claimable ? (
-                  <button onClick={() => claim(t)} disabled={busy !== null} className="w-full py-2.5 rounded-xl font-black text-sm active:scale-95 transition disabled:opacity-60" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
-                    {busy === t.num ? 'Récupération…' : `Récupérer mes ${fmt(t.reward)} F`}
-                  </button>
-                ) : (
-                  <span className="inline-block text-[11px] font-black px-3 py-1.5 rounded-full" style={{ backgroundColor: 'rgba(0,0,0,0.15)' }}>Non atteint</span>
-                )}
-              </div>
-            </article>
-          ))}
+          <GoldTiers onChanged={load} />
         </section>
 
         {/* Filleuls */}

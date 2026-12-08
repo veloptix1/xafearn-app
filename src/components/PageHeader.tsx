@@ -21,7 +21,7 @@ const BackIcon = () => (
 export default function PageHeader({ title, backHref = '/dashboard', onBack, right }: Props) {
   return (
     <header
-      className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 pb-3 flex items-center gap-3"
+      className="sticky top-0 z-40 bg-white border-b border-slate-200 px-3 pb-3 flex items-center gap-3"
       style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}
     >
       {onBack ? (

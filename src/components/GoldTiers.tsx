@@ -1,122 +1,125 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Tier = { num: number; name: string; threshold: number; reward: number; tagline: string; reached: boolean; paid: boolean }
-
-const STYLE: Record<number, { from: string; to: string; ring: string }> = {
-  1: { from: 'from-amber-700', to: 'to-orange-500', ring: 'ring-orange-400' },
-  2: { from: 'from-slate-400', to: 'to-slate-200', ring: 'ring-slate-300' },
-  3: { from: 'from-yellow-400', to: 'to-amber-300', ring: 'ring-yellow-300' },
-  4: { from: 'from-teal-400', to: 'to-cyan-300', ring: 'ring-teal-300' },
-  5: { from: 'from-sky-500', to: 'to-indigo-400', ring: 'ring-sky-300' },
-  6: { from: 'from-emerald-500', to: 'to-green-300', ring: 'ring-emerald-300' },
-  7: { from: 'from-rose-500', to: 'to-pink-400', ring: 'ring-rose-300' },
-  8: { from: 'from-violet-600', to: 'to-fuchsia-400', ring: 'ring-violet-300' },
-}
+type Tier = { num: number; name: string; threshold: number; reward: number; tagline: string; reached: boolean; paid: boolean; claimable: boolean }
 
 const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR')
+// Couleur de la machine par palier (du plus simple au plus rare)
+const TONE: Record<number, { a: string; b: string; led: string }> = {
+  1: { a: '#b45309', b: '#f59e0b', led: '#fbbf24' },
+  2: { a: '#64748b', b: '#cbd5e1', led: '#e2e8f0' },
+  3: { a: '#a16207', b: '#facc15', led: '#fde047' },
+  4: { a: '#0f766e', b: '#5eead4', led: '#2dd4bf' },
+  5: { a: '#1d4ed8', b: '#38bdf8', led: '#7dd3fc' },
+  6: { a: '#047857', b: '#4ade80', led: '#86efac' },
+  7: { a: '#be123c', b: '#fb7185', led: '#fda4af' },
+  8: { a: '#6d28d9', b: '#e879f9', led: '#f0abfc' },
+}
 
-/** Paliers gold : progression, récompenses et récapitulatif. Accessible à tous les membres. */
-export default function GoldTiers() {
+/** Paliers Gold, présentés comme des machines : roue qui tourne quand le palier est atteint, voyants, jauge et démarrage. */
+export default function GoldTiers({ onChanged }: { onChanged?: () => void }) {
   const [supabase] = useState(() => createClient())
   const [loading, setLoading] = useState(true)
   const [count, setCount] = useState(0)
-  const [totalPaid, setTotalPaid] = useState(0)
   const [tiers, setTiers] = useState<Tier[]>([])
+  const [busy, setBusy] = useState<number | null>(null)
+  const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null)
 
-  useEffect(() => {
-    supabase.rpc('gold_status').then(({ data }: any) => {
-      if (data?.success) {
-        setCount(data.count); setTotalPaid(Number(data.total_paid) || 0); setTiers(data.tiers || [])
-      }
-      setLoading(false)
-    })
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc('gold_status')
+    if (data?.success) { setCount(data.count); setTiers(data.tiers || []) }
+    setLoading(false)
   }, [supabase])
 
-  if (loading) return <div className="py-10 flex justify-center"><div className="w-7 h-7 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" /></div>
+  useEffect(() => { load() }, [load])
 
-  const next = tiers.find((t) => !t.reached)
-  const prev = [...tiers].reverse().find((t) => t.reached)
-  const base = prev ? prev.threshold : 0
-  const progress = next ? Math.min(100, Math.round(((count - base) / (next.threshold - base)) * 100)) : 100
-  const reachedCount = tiers.filter((t) => t.reached).length
+  const claim = async (t: Tier) => {
+    if (busy !== null) return
+    setBusy(t.num)
+    const { data, error } = await supabase.rpc('gold_claim', { p_tier: t.num })
+    setBusy(null)
+    if (error || !data?.success) { setMsg({ t: data?.error || error?.message || 'Récupération impossible', ok: false }); return }
+    setMsg({ t: `${fmt(data.amount)} F ajoutés à ton solde`, ok: true })
+    await load()
+    onChanged?.()
+  }
+
+  if (loading) return <div className="py-8 flex justify-center"><div className="w-7 h-7 border-4 border-slate-200 border-t-sky-500 rounded-full animate-spin" /></div>
 
   return (
-    <div className="space-y-5 px-4 pb-8">
-      <style>{`@keyframes gshine { 0% { transform: translateX(-120%) skewX(-20deg); } 100% { transform: translateX(220%) skewX(-20deg); } }
-        @keyframes gfloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-        @media (prefers-reduced-motion: reduce) { .gmotion * { animation: none !important; } }`}</style>
+    <div className="space-y-4">
+      <style>{`@keyframes gspin { to { transform: rotate(360deg); } }
+        @keyframes gblink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+        @media (prefers-reduced-motion: reduce) { .gmach * { animation: none !important; } }`}</style>
 
-      {/* Récapitulatif */}
-      <section className="rounded-3xl bg-slate-900 text-white p-5 space-y-4 gmotion">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-widest text-sky-300">Ton récapitulatif</p>
-            <p className="text-3xl font-black mt-1">{fmt(totalPaid)} <span className="text-base text-white/60">FCFA reçus</span></p>
-          </div>
-          <div className="text-right">
-            <p className="text-2xl font-black">{count}</p>
-            <p className="text-[11px] text-white/60">filleuls directs Premium</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-2xl bg-white/5 p-3"><p className="text-lg font-black">{reachedCount}/{tiers.length}</p><p className="text-[10px] text-white/60">paliers atteints</p></div>
-          <div className="rounded-2xl bg-white/5 p-3"><p className="text-lg font-black">{next ? next.threshold - count : 0}</p><p className="text-[10px] text-white/60">{next ? `avant ${next.name}` : 'tous atteints'}</p></div>
-        </div>
-        {next && (
-          <div className="space-y-2">
-            <div className="flex justify-between text-[11px] text-white/70"><span>Prochain palier : {next.name}</span><span>{progress}%</span></div>
-            <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-700" style={{ width: `${progress}%` }} />
+      {tiers.map((t) => {
+        const tone = TONE[t.num] || TONE[1]
+        const remaining = Math.max(0, t.threshold - count)
+        const pct = Math.min(100, Math.round((count / t.threshold) * 100))
+        const ledColor = t.paid ? '#22c55e' : t.claimable ? tone.led : t.reached ? tone.led : '#475569'
+        return (
+          <article key={t.num} className="gmach relative overflow-hidden rounded-[28px] p-4" style={{ background: 'linear-gradient(160deg,#1e293b,#0f172a 70%)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 30px -12px rgba(15,23,42,0.5)', color: '#f8fafc' }}>
+            {/* Panneau : nom et voyants */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: '#94a3b8' }}>Machine {t.num}</p>
+                <p className="text-lg font-black truncate" style={{ color: '#ffffff' }}>{t.name}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ledColor, boxShadow: t.reached ? `0 0 10px ${ledColor}` : 'none', animation: t.claimable ? 'gblink 1.2s ease-in-out infinite' : undefined }} />
+                <span className="text-[10px] font-black" style={{ color: t.paid ? '#86efac' : t.claimable ? tone.led : '#64748b' }}>{t.paid ? 'ARRÊTÉE' : t.claimable ? 'PRÊTE' : t.reached ? 'EN MARCHE' : 'VEILLE'}</span>
+              </div>
             </div>
-          </div>
-        )}
-      </section>
 
-      {/* Paliers */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-black text-slate-900">Les paliers Gold</h2>
-          <p className="text-xs text-slate-500">Atteins automatiquement, versés une seule fois. Seuls tes filleuls directs Premium comptent.</p>
-        </div>
-        {tiers.map((t) => {
-          const s = STYLE[t.num] || STYLE[1]
-          return (
-            <article key={t.num} className={`gmotion relative overflow-hidden rounded-3xl p-4 text-white bg-gradient-to-br ${s.from} ${s.to} ${t.reached ? 'shadow-xl' : 'opacity-70 grayscale-[30%]'}`}>
-              {t.reached && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-1/3 bg-white/25 blur-md" style={{ animation: 'gshine 3.2s ease-in-out infinite' }} />}
-              <div className="relative flex items-center gap-4">
-                <div className={`shrink-0 w-16 h-16 rounded-full bg-white/20 ring-4 ${s.ring} flex items-center justify-center`} style={{ animation: t.reached ? 'gfloat 3s ease-in-out infinite' : undefined }}>
-                  <span className="text-2xl font-black drop-shadow">{t.name.charAt(0)}</span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-white/80">Palier {t.num}</p>
-                  <p className="text-xl font-black leading-tight truncate">{t.name}</p>
-                  <p className="text-[11px] text-white/80 truncate">{t.tagline}</p>
-                </div>
+            {/* Rotor : tourne quand la machine est active */}
+            <div className="my-4 flex justify-center">
+              <div className="relative w-36 h-36 rounded-full flex items-center justify-center" style={{ background: 'radial-gradient(circle at 50% 40%,#334155,#0f172a 70%)', boxShadow: 'inset 0 0 0 6px #0b1220, inset 0 0 0 8px #334155' }}>
+                <svg viewBox="0 0 120 120" className="w-28 h-28" style={{ animation: t.reached && !t.paid ? 'gspin 2.4s linear infinite' : t.paid ? 'gspin 9s linear infinite' : undefined, opacity: t.reached ? 1 : 0.45 }}>
+                  <defs>
+                    <linearGradient id={`blade-${t.num}`} x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor={tone.b} /><stop offset="1" stopColor={tone.a} /></linearGradient>
+                  </defs>
+                  {[0, 60, 120, 180, 240, 300].map((a) => (
+                    <path key={a} d="M60 60 C 70 30, 92 26, 104 40 C 86 46, 76 56, 60 60 Z" fill={`url(#blade-${t.num})`} transform={`rotate(${a} 60 60)`} />
+                  ))}
+                  <circle cx="60" cy="60" r="12" fill="#e2e8f0" stroke="#64748b" strokeWidth="2" />
+                  <circle cx="60" cy="60" r="4" fill={tone.a} />
+                </svg>
+                <span className="absolute -bottom-1 px-2 py-0.5 rounded-full text-[10px] font-black" style={{ backgroundColor: '#0b1220', color: tone.led, border: `1px solid ${tone.a}` }}>+{fmt(t.reward)} F</span>
               </div>
-              <div className="relative mt-4 grid grid-cols-2 gap-2">
-                <div className="rounded-2xl bg-black/15 p-3">
-                  <p className="text-[10px] text-white/70">Condition</p>
-                  <p className="text-sm font-black">{fmt(t.threshold)} directs</p>
-                </div>
-                <div className="rounded-2xl bg-black/15 p-3">
-                  <p className="text-[10px] text-white/70">Gain du palier</p>
-                  <p className="text-sm font-black">{fmt(t.reward)} F</p>
-                </div>
+            </div>
+
+            {/* Jauge */}
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px]" style={{ color: '#94a3b8' }}>
+                <span>{fmt(Math.min(count, t.threshold))} / {fmt(t.threshold)} filleuls directs</span>
+                <span style={{ color: '#e2e8f0' }}>{pct}%</span>
               </div>
-              <div className="relative mt-3 flex items-center justify-between">
-                <span className="text-[11px] font-black bg-black/25 px-2.5 py-1 rounded-full">
-                  {t.paid ? 'Versé' : t.reached ? 'Atteint · en attente de financement' : `Encore ${fmt(t.threshold - count)} directs`}
-                </span>
-                {t.paid && <span className="text-[11px] font-black">Reçu</span>}
+              <div className="h-3 rounded-full overflow-hidden" style={{ backgroundColor: '#0b1220', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.6)' }}>
+                <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: `linear-gradient(90deg,${tone.a},${tone.b})` }} />
               </div>
-            </article>
-          )
-        })}
-        {tiers.length === 0 && <p className="text-center text-sm text-slate-500 py-6">Les paliers arrivent bientôt.</p>}
-      </section>
+              <p className="text-[11px]" style={{ color: '#94a3b8' }}>{remaining > 0 ? `Encore ${fmt(remaining)} filleul(s) pour démarrer` : 'Seuil atteint'}</p>
+            </div>
+
+            {/* Commande */}
+            <div className="mt-4">
+              {t.paid ? (
+                <div className="w-full py-3 rounded-2xl text-center text-xs font-black" style={{ backgroundColor: '#052e16', color: '#86efac', border: '1px solid #166534' }}>GAIN RÉCUPÉRÉ</div>
+              ) : t.claimable ? (
+                <button onClick={() => claim(t)} disabled={busy !== null} className="w-full py-3.5 rounded-2xl font-black text-sm tracking-wider active:scale-[0.98] transition disabled:opacity-60" style={{ background: `linear-gradient(180deg,${tone.b},${tone.a})`, color: '#ffffff', boxShadow: `0 8px 20px -6px ${tone.a}` }}>
+                  {busy === t.num ? 'DÉMARRAGE…' : `DÉMARRER · RÉCUPÉRER ${fmt(t.reward)} F`}
+                </button>
+              ) : (
+                <div className="w-full py-3 rounded-2xl text-center text-xs font-black" style={{ backgroundColor: '#0b1220', color: '#64748b', border: '1px solid #1e293b' }}>{t.reached ? 'EN ATTENTE' : 'VERROUILLÉE'}</div>
+              )}
+            </div>
+          </article>
+        )
+      })}
+
+      {tiers.length === 0 && <p className="text-center text-sm py-6" style={{ color: '#64748b' }}>Les machines arrivent bientôt.</p>}
+      {msg && <p className="text-center text-xs font-black" style={{ color: msg.ok ? '#047857' : '#be123c' }}>{msg.t}</p>}
     </div>
   )
 }

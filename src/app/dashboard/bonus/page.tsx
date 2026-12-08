@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import GoldTiers from '@/components/GoldTiers'
 import { Share } from '@capacitor/share'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
@@ -226,7 +225,6 @@ export default function BonusPage() {
   return (
     <main className="min-h-dvh bg-slate-50 pb-6">
       <PageHeader title="Bonus parrainage" backHref="/dashboard" />
-        <GoldTiers />
 
       <div className="p-4 max-w-md mx-auto space-y-4 mt-2">
         {loadError && (
@@ -238,7 +236,7 @@ export default function BonusPage() {
 
         {/* SOLDE BONUS */}
         <div className="bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 rounded-[2rem] p-6 text-white shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-3xl translate-x-16 -translate-y-16" />
+          <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full translate-x-16 -translate-y-16" />
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-1">
               <div className="w-2 h-2 bg-emerald-300 rounded-full animate-pulse" />
