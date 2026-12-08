@@ -7,6 +7,7 @@ import NetworkStatus from '@/components/NetworkStatus'
 import PushNotificationSetup from '@/components/PushNotificationSetup'
 import DeepLinkHandler from '@/components/DeepLinkHandler'
 import AlertToastHost from '@/components/AlertToastHost'
+import LeekPayReturn from '@/components/LeekPayReturn'
 import UserNotices from '@/components/UserNotices'
 import ErrorReporter from '@/components/ErrorReporter'
 import AppUpdateGate from '@/components/AppUpdateGate'
@@ -55,6 +56,7 @@ export default function RootLayout({
         <PushNotificationSetup />
         <DeepLinkHandler />
         <AlertToastHost />
+        <LeekPayReturn />
         <UserNotices />
         <ErrorReporter />
         {children}
