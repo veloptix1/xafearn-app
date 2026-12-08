@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import GoldTiers from '@/components/GoldTiers'
 import { Share } from '@capacitor/share'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
@@ -212,20 +213,6 @@ export default function BonusPage() {
       </div>
     )
 
-  // Le bonus parrainage gratuit est réservé aux membres Premium
-  if (profile && !profile.is_premium)
-    return (
-      <main className="min-h-dvh bg-slate-50">
-        <PageHeader title="Bonus parrainage" backHref="/dashboard" />
-        <div className="max-w-sm mx-auto text-center px-6 pt-16">
-          <div className="w-20 h-20 mx-auto bg-amber-100 rounded-3xl flex items-center justify-center text-4xl mb-5">🔒</div>
-          <h2 className="text-2xl font-black text-slate-900 mb-2">Réservé aux membres Premium</h2>
-          <p className="text-sm text-slate-500 mb-6">Le bonus parrainage gratuit est réservé aux comptes Premium. Active ton compte pour gagner de l&apos;argent à chaque filleul.</p>
-          <Link href="/dashboard/activation" className="block w-full py-4 bg-slate-900 text-white font-bold rounded-xl">Devenir Premium</Link>
-        </div>
-      </main>
-    )
-
   const conditionRow = (ok: boolean, title: string, sub?: string) => (
     <div className={`flex items-center gap-3 p-3 rounded-xl border ${ok ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
       <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${ok ? 'bg-emerald-500 text-white' : 'bg-slate-300 text-slate-600'}`}>{ok ? '✓' : '!'}</div>
@@ -239,6 +226,7 @@ export default function BonusPage() {
   return (
     <main className="min-h-dvh bg-slate-50 pb-6">
       <PageHeader title="Bonus parrainage" backHref="/dashboard" />
+        <GoldTiers />
 
       <div className="p-4 max-w-md mx-auto space-y-4 mt-2">
         {loadError && (
