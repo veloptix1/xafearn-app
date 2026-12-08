@@ -28,6 +28,9 @@ export default function MonLienPage() {
   const [tiers, setTiers] = useState<Tier[]>([])
   const [count, setCount] = useState(0)
   const [busy, setBusy] = useState<number | null>(null)
+  const [wd, setWd] = useState<any>(null)
+  const [wdAmount, setWdAmount] = useState('')
+  const [wdBusy, setWdBusy] = useState(false)
   const [toast, setToast] = useState<{ t: string; ok: boolean } | null>(null)
   const flash = (t: string, ok = true) => { setToast({ t, ok }); setTimeout(() => setToast(null), 3000) }
 
@@ -35,6 +38,8 @@ export default function MonLienPage() {
     const [{ data: s }, { data: g }] = await Promise.all([supabase.rpc('referral_summary'), supabase.rpc('gold_status')])
     if (s?.success) setSummary(s as Summary)
     if (g?.success) { setTiers(g.tiers || []); setCount(g.count || 0) }
+    const { data: w } = await supabase.rpc('my_withdrawal_info')
+    if (w?.success) setWd(w)
   }, [supabase])
 
   useEffect(() => {
@@ -67,6 +72,18 @@ export default function MonLienPage() {
     setBusy(null)
     if (error || !data?.success) return flash(data?.error || error?.message || 'Récupération impossible', false)
     flash(`${fmt(data.amount)} F ajoutés à ton solde`)
+    await load()
+  }
+
+  const requestWithdraw = async () => {
+    const amt = Math.floor(Number(wdAmount.replace(/\s/g, '')) || 0)
+    if (!amt) return flash('Indique un montant', false)
+    setWdBusy(true)
+    const { data, error } = await supabase.rpc('request_withdrawal', { p_amount: amt })
+    setWdBusy(false)
+    if (error || !data?.success) return flash(data?.error || error?.message || 'Demande impossible', false)
+    setWdAmount('')
+    flash('Demande envoyée')
     await load()
   }
 
@@ -117,7 +134,7 @@ export default function MonLienPage() {
           </div>
           <div className="rounded-2xl bg-emerald-400/10 border border-emerald-400/30 p-4 min-w-0">
             <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Retirable</p>
-            <p className="text-2xl font-black mt-1 truncate">{fmt(summary?.withdrawable_fcfa ?? 0)} <span className="text-xs text-white/60">F</span></p>
+            <p className="text-2xl font-black mt-1 truncate">{fmt(wd?.retirable ?? 0)} <span className="text-xs text-white/60">F</span></p>
             <p className="text-[10px] text-white/60 mt-1 leading-snug">Gains de filleuls activés</p>
           </div>
         </section>
@@ -126,6 +143,51 @@ export default function MonLienPage() {
           L&apos;argent « en attente » ne peut pas être retiré. Il devient retirable quand ton filleul active son Premium.
           Montant par filleul : {fmt(summary?.per_referral ?? 800)} F.
         </p>
+
+        {/* Retrait */}
+        <section className="rounded-3xl bg-white/5 border border-white/10 p-5 space-y-4">
+          <div>
+            <h2 className="font-black">Retirer mes gains</h2>
+            <p className="text-[11px] text-white/50">Seuls tes gains de filleuls et paliers récupérés sont retirables.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-emerald-400/10 p-3 min-w-0">
+              <p className="text-[10px] font-black text-emerald-300 uppercase">Disponible</p>
+              <p className="text-xl font-black truncate">{fmt(wd?.retirable ?? 0)} <span className="text-[10px] text-white/60">F</span></p>
+            </div>
+            <div className="rounded-2xl bg-white/5 p-3 min-w-0">
+              <p className="text-[10px] font-black text-white/60 uppercase">Minimum</p>
+              <p className="text-xl font-black truncate">{fmt(wd?.minimum ?? 2000)} <span className="text-[10px] text-white/60">F</span></p>
+            </div>
+          </div>
+
+          {wd?.pending ? (
+            <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3">
+              <p className="text-xs font-black text-amber-300">Demande en cours</p>
+              <p className="text-sm font-bold">{fmt(wd.pending.amount)} F · bloqué jusqu&apos;au traitement</p>
+            </div>
+          ) : (
+            <>
+              {!wd?.has_phone && <p className="text-xs text-rose-300">Ajoute ton numéro de téléphone pour retirer.</p>}
+              {wd && !wd.account_ok && <p className="text-xs text-amber-300">Ton compte doit être ouvert depuis au moins 72 h pour retirer.</p>}
+              <div className="flex gap-2">
+                <input inputMode="numeric" value={wdAmount} onChange={(e) => setWdAmount(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Montant en FCFA" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-xl px-3 py-3 text-sm outline-none focus:border-sky-400" />
+                <button onClick={requestWithdraw} disabled={wdBusy || !wd?.has_phone || !wd?.account_ok} className="shrink-0 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 font-black text-sm disabled:opacity-40 active:scale-95 transition">{wdBusy ? '…' : 'Retirer'}</button>
+              </div>
+            </>
+          )}
+
+          {(wd?.history || []).length > 0 && (
+            <ul className="space-y-2">
+              {wd.history.map((h: any, i: number) => (
+                <li key={i} className="flex items-center justify-between text-xs rounded-xl bg-white/5 px-3 py-2">
+                  <span className="font-bold">{fmt(h.amount)} F</span>
+                  <span className={`font-black ${h.status === 'paid' ? 'text-emerald-300' : h.status === 'rejected' ? 'text-rose-300' : 'text-amber-300'}`}>{h.status === 'paid' ? 'Envoyé' : h.status === 'rejected' ? 'Refusé' : 'En cours'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {/* Paliers Gold */}
         <section className="space-y-3">
