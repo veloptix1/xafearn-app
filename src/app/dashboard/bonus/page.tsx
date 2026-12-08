@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Share } from '@capacitor/share'
 import { createClient } from '@/lib/supabase/client'
 import PageHeader from '@/components/PageHeader'
+import GoldTiers from '@/components/GoldTiers'
 import { SITE_URL } from '@/lib/config'
 
 const PAYS = [
@@ -260,24 +261,20 @@ export default function BonusPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-[10px] font-bold text-slate-500 uppercase">Invités</p>
-            <p className="text-xl font-black text-slate-900">{totalInvites}</p>
+        {/* PALIERS : machines */}
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-black text-slate-900">Machines Gold</h2>
+            <p className="text-xs text-slate-500">Un palier s&apos;atteint avec tes filleuls directs Premium. Tu le démarres pour récupérer le gain.</p>
           </div>
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-[10px] font-bold text-slate-500 uppercase">En attente</p>
-            <p className="text-xl font-black text-slate-900">{fmt(pendingEarnings)} F</p>
-            <p className="text-[10px] text-slate-400">disponible après {settings.holdDays} jours</p>
-          </div>
-        </div>
+          <GoldTiers />
+        </section>
 
         {/* LIEN */}
         <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <p className="text-xs font-bold text-slate-500 uppercase">Ton lien d&apos;invitation</p>
-            <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">{fmt(settings.reward)} F / invité</span>
-          </div>
+                      </div>
           <div className="flex items-center gap-2 p-3 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl mb-4">
             <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shrink-0 shadow-sm text-lg font-black text-emerald-600">{profile?.full_name?.charAt(0) || '?'}</div>
             <div className="flex-1 min-w-0">
@@ -291,15 +288,6 @@ export default function BonusPage() {
           </div>
         </div>
 
-        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5">
-          <h3 className="text-sm font-black text-blue-900 mb-2">Comment gagner ?</h3>
-          {['Partage ton lien avec tes amis.', "Ils s'inscrivent avec ton lien.", `Tu gagnes ${fmt(settings.reward)} FCFA automatiquement.`].map((t, i) => (
-            <div key={i} className="flex gap-3 mb-2 last:mb-0">
-              <div className="w-6 h-6 bg-blue-200 text-blue-700 rounded-full flex items-center justify-center text-xs font-bold shrink-0">{i + 1}</div>
-              <p className="text-xs text-blue-800 leading-relaxed pt-1">{t}</p>
-            </div>
-          ))}
-        </div>
 
         <button onClick={handleWithdrawClick} className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl shadow-lg active:scale-95 transition">
           Demander un retrait
