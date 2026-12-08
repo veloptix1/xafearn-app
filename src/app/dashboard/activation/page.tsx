@@ -130,7 +130,7 @@ export default function ActivationPage() {
             <div className="w-full py-4 bg-emerald-50 text-emerald-600 font-bold rounded-xl text-center border border-emerald-200">✅ Ton compte est déjà activé</div>
           ) : (
             <div className="space-y-4">
-              <ReferralPlan price={price} />
+              <ReferralPlan />
               <div className="h-4" />
               <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
               {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
