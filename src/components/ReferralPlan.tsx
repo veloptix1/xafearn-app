@@ -8,78 +8,78 @@ const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR')
 
 /** Plan de parrainage : montants fixes, suit le mode clair ou sombre choisi par l'utilisateur. */
 export default function ReferralPlan() {
-  const [supabase] = useState(() => createClient())
-  const [plan, setPlan] = useState<Plan | null>(null)
+ const [supabase] = useState(() => createClient())
+ const [plan, setPlan] = useState<Plan | null>(null)
 
-  useEffect(() => {
-    supabase.rpc('get_referral_plan').then(({ data }: any) => {
-      if (data) setPlan({ price: Number(data.price), l1: Number(data.l1), l2: Number(data.l2), l3: Number(data.l3) })
-    })
-  }, [supabase])
+ useEffect(() => {
+ supabase.rpc('get_referral_plan').then(({ data }: any) => {
+ if (data) setPlan({ price: Number(data.price), l1: Number(data.l1), l2: Number(data.l2), l3: Number(data.l3) })
+ })
+ }, [supabase])
 
-  if (!plan) return <div className="h-40 rounded-3xl bg-slate-100 dark:bg-slate-900" />
+ if (!plan) return <div className="h-40 rounded-3xl bg-slate-100" />
 
-  const levels = [
-    { n: 1, amount: plan.l1, label: 'Ton filleul direct', tone: 'text-sky-600 dark:text-sky-400' },
-    { n: 2, amount: plan.l2, label: 'Le filleul de ton filleul', tone: 'text-indigo-600 dark:text-indigo-400' },
-    { n: 3, amount: plan.l3, label: 'Le troisième niveau', tone: 'text-amber-600 dark:text-amber-400' },
-  ]
+ const levels = [
+ { n: 1, amount: plan.l1, label: 'Ton filleul direct', tone: 'text-sky-600' },
+ { n: 2, amount: plan.l2, label: 'Le filleul de ton filleul', tone: 'text-indigo-600' },
+ { n: 3, amount: plan.l3, label: 'Le troisième niveau', tone: 'text-amber-600' },
+ ]
 
-  return (
-    <section className="rounded-3xl p-5 space-y-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-      <div className="space-y-1">
-        <p className="text-[11px] font-black uppercase tracking-widest text-sky-600 dark:text-sky-400">Parrainage à 3 niveaux</p>
-        <h2 className="text-lg font-black leading-snug">Chaque activation de ton réseau te rapporte</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Quand un membre active son Premium ({fmt(plan.price)} F), les parrains au-dessus de lui reçoivent un montant fixe.</p>
-      </div>
+ return (
+ <section className="rounded-3xl p-5 space-y-5 bg-white border border-slate-200">
+ <div className="space-y-1">
+ <p className="text-[11px] font-black uppercase tracking-widest text-sky-600">Parrainage à 3 niveaux</p>
+ <h2 className="text-lg font-black leading-snug">Chaque activation de ton réseau te rapporte</h2>
+ <p className="text-xs text-slate-500">Quand un membre active son Premium ({fmt(plan.price)} F), les parrains au-dessus de lui reçoivent un montant fixe.</p>
+ </div>
 
-      <div className="rounded-2xl p-3 bg-slate-50 dark:bg-slate-950">
-        <svg viewBox="0 0 320 200" className="w-full h-auto" role="img" aria-label="Schéma des 3 niveaux">
-          <g stroke="#94a3b8" strokeWidth="2" strokeDasharray="4 4" fill="none">
-            <path d="M160 36 V66 M160 66 H90 M160 66 H230 M90 66 V96 M230 66 V96 M90 96 V132 M230 96 V132" />
-          </g>
-          <rect x="112" y="12" width="96" height="26" rx="13" fill="#f59e0b" />
-          <text x="160" y="29" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">Toi</text>
-          <rect x="44" y="96" width="92" height="24" rx="12" fill="#0ea5e9" />
-          <text x="90" y="112" textAnchor="middle" fontSize="10" fontWeight="800" fill="#ffffff">{`N1 · +${fmt(plan.l1)} F`}</text>
-          <rect x="184" y="96" width="92" height="24" rx="12" fill="#0ea5e9" />
-          <text x="230" y="112" textAnchor="middle" fontSize="10" fontWeight="800" fill="#ffffff">{`N1 · +${fmt(plan.l1)} F`}</text>
-          <rect x="34" y="132" width="112" height="22" rx="11" fill="#6366f1" />
-          <text x="90" y="147" textAnchor="middle" fontSize="9" fontWeight="800" fill="#ffffff">{`N2 · +${fmt(plan.l2)} F`}</text>
-          <rect x="174" y="132" width="112" height="22" rx="11" fill="#6366f1" />
-          <text x="230" y="147" textAnchor="middle" fontSize="9" fontWeight="800" fill="#ffffff">{`N2 · +${fmt(plan.l2)} F`}</text>
-          <text x="160" y="186" textAnchor="middle" fontSize="9" fill="#64748b">{`N3 · +${fmt(plan.l3)} F : les filleuls des niveaux 2`}</text>
-        </svg>
-      </div>
+ <div className="rounded-2xl p-3 bg-slate-50">
+ <svg viewBox="0 0 320 200" className="w-full h-auto" role="img" aria-label="Schéma des 3 niveaux">
+ <g stroke="#94a3b8" strokeWidth="2" strokeDasharray="4 4" fill="none">
+ <path d="M160 36 V66 M160 66 H90 M160 66 H230 M90 66 V96 M230 66 V96 M90 96 V132 M230 96 V132" />
+ </g>
+ <rect x="112" y="12" width="96" height="26" rx="13" fill="#f59e0b" />
+ <text x="160" y="29" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">Toi</text>
+ <rect x="44" y="96" width="92" height="24" rx="12" fill="#0ea5e9" />
+ <text x="90" y="112" textAnchor="middle" fontSize="10" fontWeight="800" fill="#ffffff">{`N1 · +${fmt(plan.l1)} F`}</text>
+ <rect x="184" y="96" width="92" height="24" rx="12" fill="#0ea5e9" />
+ <text x="230" y="112" textAnchor="middle" fontSize="10" fontWeight="800" fill="#ffffff">{`N1 · +${fmt(plan.l1)} F`}</text>
+ <rect x="34" y="132" width="112" height="22" rx="11" fill="#6366f1" />
+ <text x="90" y="147" textAnchor="middle" fontSize="9" fontWeight="800" fill="#ffffff">{`N2 · +${fmt(plan.l2)} F`}</text>
+ <rect x="174" y="132" width="112" height="22" rx="11" fill="#6366f1" />
+ <text x="230" y="147" textAnchor="middle" fontSize="9" fontWeight="800" fill="#ffffff">{`N2 · +${fmt(plan.l2)} F`}</text>
+ <text x="160" y="186" textAnchor="middle" fontSize="9" fill="#64748b">{`N3 · +${fmt(plan.l3)} F : les filleuls des niveaux 2`}</text>
+ </svg>
+ </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
-        {levels.map((l) => (
-          <div key={l.n} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-black">Niveau {l.n}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{l.label}</p>
-            </div>
-            <div className="text-right">
-              <p className={`text-base font-black ${l.tone}`}>+{fmt(l.amount)} F</p>
-              <p className="text-[10px] text-slate-400">par activation</p>
-            </div>
-          </div>
-        ))}
-      </div>
+ <div className="rounded-2xl border border-slate-200 divide-y divide-slate-200 overflow-hidden">
+ {levels.map((l) => (
+ <div key={l.n} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3">
+ <div className="min-w-0">
+ <p className="text-sm font-black">Niveau {l.n}</p>
+ <p className="text-[11px] text-slate-500">{l.label}</p>
+ </div>
+ <div className="text-right">
+ <p className={`text-base font-black ${l.tone}`}>+{fmt(l.amount)} F</p>
+ <p className="text-[10px] text-slate-400">par activation</p>
+ </div>
+ </div>
+ ))}
+ </div>
 
-      <div className="rounded-2xl p-4 space-y-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
-        <p className="text-xs font-black text-amber-700 dark:text-amber-300">Exemple</p>
-        <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-          Ali, ton filleul direct, active son Premium : tu reçois <b>+{fmt(plan.l1)} F</b>. Si Ali a lui-même un filleul Premium, tu reçois <b>+{fmt(plan.l2)} F</b> sur son activation, puis <b>+{fmt(plan.l3)} F</b> au troisième niveau.
-        </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">4 filleuls directs qui activent chacun leur Premium : <b className="text-slate-900 dark:text-white">+{fmt(plan.l1 * 4)} F</b>.</p>
-      </div>
+ <div className="rounded-2xl p-4 space-y-2 bg-amber-50 border border-amber-200">
+ <p className="text-xs font-black text-amber-700">Exemple</p>
+ <p className="text-xs leading-relaxed text-slate-700">
+ Ali, ton filleul direct, active son Premium : tu reçois <b>+{fmt(plan.l1)} F</b>. Si Ali a lui-même un filleul Premium, tu reçois <b>+{fmt(plan.l2)} F</b> sur son activation, puis <b>+{fmt(plan.l3)} F</b> au troisième niveau.
+ </p>
+ <p className="text-xs text-slate-500">4 filleuls directs qui activent chacun leur Premium : <b className="text-slate-900">+{fmt(plan.l1 * 4)} F</b>.</p>
+ </div>
 
-      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
-        <li>• Le montant est versé quand ton filleul active son Premium, après validation de l&apos;équipe.</li>
-        <li>• Un parrain reçoit seulement s&apos;il est lui-même Premium.</li>
-        <li>• Chaque versement apparaît dans ton historique.</li>
-      </ul>
-    </section>
-  )
+ <ul className="space-y-2 text-xs text-slate-600">
+ <li>• Le montant est versé quand ton filleul active son Premium, après validation de l&apos;équipe.</li>
+ <li>• Un parrain reçoit seulement s&apos;il est lui-même Premium.</li>
+ <li>• Chaque versement apparaît dans ton historique.</li>
+ </ul>
+ </section>
+ )
 }
