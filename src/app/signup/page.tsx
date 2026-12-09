@@ -96,7 +96,13 @@ export default function SignupPage() {
         const { getDeviceKey, getDeviceLabel } = await import('@/lib/device')
         await supabase.rpc('record_login', { p_device_key: getDeviceKey(), p_label: getDeviceLabel() })
       } catch { /* silencieux */ }
-      router.replace(await homeRoute(supabase))
+      const isNative = await import('@capacitor/core').then(m => m.Capacitor.isNativePlatform()).catch(() => false)
+      if (!isNative) {
+        sessionStorage.setItem('xa_post_signup', '1')
+        router.replace('/app-requise')
+      } else {
+        router.replace(await homeRoute(supabase))
+      }
       return
     }
 
