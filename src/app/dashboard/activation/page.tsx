@@ -31,6 +31,8 @@ export default function ActivationPage() {
   const [route, setRoute] = useState<Route | null>(null)
   const [processing, setProcessing] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
+  const [proofId, setProofId] = useState<string | null>(null)
+  const [proofText, setProofText] = useState('')
 
   const price = settings.activationPrice
 
@@ -78,11 +80,18 @@ export default function ActivationPage() {
       if (method === 'balance') {
         await activateWithBalance()
       } else if (route) {
-        const { data, error } = await supabase.rpc('request_premium_activation_payment', { p_channel: route.channel, p_country: route.country, p_network: route.network })
+        const { data: lk } = await supabase.rpc('get_leekpay_link')
+        const manual = method === 'leekpay' && !!lk
+        const { data, error } = await supabase.rpc('request_premium_activation_payment', { p_channel: route.channel, p_country: route.country, p_network: route.network, p_manual: manual })
         if (error || !data?.success) { alert(data?.error || error?.message || 'Demande impossible'); return }
         if (method === 'leekpay') {
-          const url = await startLeekPay(data.amount, `Activation Premium ${data.reference}`)
-          await openExternal(url)
+          if (manual) {
+            setProofId(data.id)
+            await openExternal(lk as string)
+          } else {
+            const url = await startLeekPay(data.amount, `Activation Premium ${data.reference}`)
+            await openExternal(url)
+          }
         } else {
           await startSoleasPayForReference(supabase, data.amount, data.reference)
         }
@@ -133,6 +142,18 @@ export default function ActivationPage() {
               <div className="h-4" />
               <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
               {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
+              {proofId && (
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                  <p className="text-sm font-black text-slate-900">Ton reçu LeekPay</p>
+                  <p className="text-[11px] text-slate-500">Après paiement, colle ici la référence de ton reçu. L&apos;équipe valide ensuite ton activation.</p>
+                  <input value={proofText} onChange={(e) => setProofText(e.target.value)} placeholder="Référence du reçu" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+                  <button onClick={async () => {
+                    const { data, error } = await supabase.rpc('submit_activation_proof', { p_id: proofId, p_proof: proofText })
+                    if (error || !data?.success) return alert(data?.error || error?.message || 'Envoi impossible')
+                    setProofId(null); setProofText(''); setInfo('Référence envoyée. Ton activation sera validée par l\'équipe.')
+                  }} className="w-full py-3 bg-sky-500 text-white font-bold rounded-xl text-sm">Envoyer la référence</button>
+                </div>
+              )}
               <button
                 onClick={handlePay}
                 disabled={processing || (method === 'balance' && balance < price)}

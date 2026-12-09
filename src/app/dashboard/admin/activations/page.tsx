@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
 type Pay = { niveau: number; parrain: string; premium: boolean; montant: number; recevra: boolean }
-type Req = { id: string; user_name: string; amount: number; balance: number; created_at: string; preview: { prix: number; parrains: Pay[] } }
+type Req = { id: string; user_name: string; amount: number; balance: number; created_at: string; manual?: boolean; proof?: string | null; reference?: string | null; preview: { prix: number; parrains: Pay[] } }
 
 const fmt = (n: number) => Number(n || 0).toLocaleString('fr-FR')
 const LEVEL = ['', 'Parrain direct', 'Grand parrain', 'Arrière-grand parrain']
@@ -17,6 +17,7 @@ export default function AdminActivationsPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [items, setItems] = useState<Req[]>([])
+  const [lpLink, setLpLink] = useState('')
   const [reason, setReason] = useState<Record<string, string>>({})
   const [toast, setToast] = useState<string | null>(null)
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3500) }
@@ -25,6 +26,8 @@ export default function AdminActivationsPage() {
     const { data, error } = await supabase.rpc('admin_list_premium_requests')
     if (error) return showMsg('Erreur : ' + error.message)
     setItems(Array.isArray(data) ? data : [])
+    const { data: lk } = await supabase.rpc('get_leekpay_link')
+    setLpLink(lk || '')
   }, [supabase])
 
   useEffect(() => {
@@ -73,6 +76,12 @@ export default function AdminActivationsPage() {
       </header>
 
       <div className="p-4 max-w-md mx-auto space-y-4">
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <p className="text-sm font-black text-slate-900">Lien de paiement LeekPay</p>
+          <p className="text-[11px] text-slate-500">Tant que le webhook n&apos;est pas actif, les membres paient via ce lien. Tu valides ensuite à la main.</p>
+          <input value={lpLink} onChange={(e) => setLpLink(e.target.value)} placeholder="https://leekpay.me/pay_..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-sky-500" />
+          <button onClick={async () => { const { data, error } = await supabase.rpc('admin_set_leekpay_link', { p_link: lpLink }); showMsg(error || !data?.success ? 'Erreur : ' + (error?.message || data?.error) : 'Lien enregistré'); }} className="w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-sm">Enregistrer le lien</button>
+        </section>
         {items.length === 0 && <p className="text-center text-sm text-slate-500 py-10">Aucune demande en attente.</p>}
 
         {items.map((r) => (
@@ -85,6 +94,13 @@ export default function AdminActivationsPage() {
               <span className="shrink-0 text-xs font-black text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full">{fmt(r.amount)} F</span>
             </div>
 
+            {r.manual && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs space-y-1">
+                <p className="font-black text-amber-800">Paiement LeekPay manuel</p>
+                <p className="text-amber-900">Référence du reçu fournie : <b>{r.proof || 'non fournie'}</b></p>
+                <p className="text-amber-700">Vérifie ce montant et cette référence dans ton tableau LeekPay avant de valider.</p>
+              </div>
+            )}
             <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-2">
               <p className="text-[11px] font-black text-slate-500 uppercase">Versements prévus aux parrains</p>
               {r.preview.parrains.length === 0 && <p className="text-xs text-slate-500">Aucun parrain : rien à verser.</p>}
