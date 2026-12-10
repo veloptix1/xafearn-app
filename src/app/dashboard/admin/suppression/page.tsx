@@ -52,9 +52,12 @@ export default function AdminSuppressionPage() {
       if (e1) { setBusy(false); return showMsg('Erreur : ' + e1.message) }
       const names: string[] = Array.isArray(list) ? list : []
       if (names.length === 0) break
-      const { error } = await supabase.storage.from('proof-videos').remove(names)
+      const { data: removed, error } = await supabase.storage.from('proof-videos').remove(names)
       if (error) { setBusy(false); return showMsg('Suppression impossible : ' + error.message + ' (' + total + ' supprimés)') }
-      total += names.length
+      // Seuls les fichiers réellement supprimés comptent
+      const done = Array.isArray(removed) ? removed.length : 0
+      if (done === 0) { setBusy(false); return showMsg('Aucun fichier supprimé : droits de stockage insuffisants (' + total + ' supprimés).') }
+      total += done
     }
     setBusy(false)
     showMsg(total > 0 ? `${total} fichier(s) orphelin(s) supprimé(s)` : 'Aucun fichier orphelin')
@@ -74,7 +77,7 @@ export default function AdminSuppressionPage() {
       const chunk = items.slice(i, i + 100).map((x) => x.path).filter(Boolean)
       const { data, error } = await supabase.storage.from('proof-videos').remove(chunk)
       if (error) { setBusy(false); return showMsg('Suppression des fichiers impossible : ' + error.message) }
-      removed += data?.length ?? chunk.length
+      removed += Array.isArray(data) ? data.length : 0
     }
     const { data: purge, error: e2 } = await supabase.rpc('admin_purge', { p_kind: 'preuves_refusees', p_days: d })
     setBusy(false)
