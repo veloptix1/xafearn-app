@@ -36,3 +36,21 @@ export function videoThumb(url: string | null | undefined): string | null {
     .replace('/video/upload/', '/video/upload/so_0,w_480,c_fill,ar_9:14,f_jpg/')
     .replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg')
 }
+
+/** Image (photo de groupe) envoyée sur Cloudinary ; renvoie l'URL sécurisée. */
+export async function uploadImageToCloudinary(file: File, folder = 'xafearn/groupes'): Promise<string> {
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+  if (!cloud || !preset) throw new Error('Configuration Cloudinary manquante.')
+  const form = new FormData()
+  form.append('file', file)
+  form.append('upload_preset', preset)
+  form.append('folder', folder)
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error('Envoi de la photo impossible : ' + (err?.error?.message || 'erreur inconnue'))
+  }
+  const data = await res.json()
+  return data.secure_url as string
+}

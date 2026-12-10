@@ -74,6 +74,21 @@ export default function ChatClient() {
     setMessages((data || []).filter((m: any) => !m.expires_at || new Date(m.expires_at).getTime() > now))
   }, [supabase])
 
+  const [readers, setReaders] = useState<any[]>([])
+  // Vérification régulière : nouveaux messages et lectures se mettent à jour même si le temps réel s'interrompt
+  useEffect(() => {
+    if (!convId) return
+    const refresh = () => {
+      void loadMessages(convId)
+      supabase.rpc('conversation_read_status', { p_conv: convId }).then(({ data }: any) => {
+        if (data?.success) setReaders(data.readers || [])
+      })
+    }
+    refresh()
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 6000)
+    return () => clearInterval(timer)
+  }, [convId, loadMessages, supabase])
+
   const markRead = useCallback((id: string) => { void supabase.rpc('mark_conversation_read', { p_conv: id }) }, [supabase])
 
   useEffect(() => {
@@ -206,7 +221,7 @@ export default function ChatClient() {
       setRecording(true); setRecordSecs(0)
       recordTimer.current = setInterval(() => setRecordSecs((s) => s + 1), 1000)
     } catch {
-      flash('Micro indisponible. Autorise le micro dans les réglages du téléphone.', false)
+      flash('Micro refusé. Active-le dans Paramètres du téléphone > Applications > XAFEARN > Autorisations.', false)
     }
   }
 
@@ -280,7 +295,11 @@ export default function ChatClient() {
       <header className="bg-white border-b border-slate-200 px-3 py-3 flex items-center gap-3" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}>
         <button onClick={() => router.push('/dashboard/messages')} aria-label="Retour" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">←</button>
         <div className="flex-1 min-w-0">
-          <p className="font-black text-slate-900 truncate">{title}</p>
+          {conv?.is_group ? (
+            <button onClick={() => router.push(`/dashboard/messages/${convId}/groupe`)} className="font-black text-slate-900 truncate text-left w-full">{title}</button>
+          ) : (
+            <p className="font-black text-slate-900 truncate">{title}</p>
+          )}
           <p className="text-[11px] text-slate-500 truncate">{typingFrom ? `${typingFrom} écrit…` : conv.is_group ? 'Groupe' : `Éphémère : ${expiryLabel}`}</p>
         </div>
         <button onClick={() => setShowExpiry(true)} aria-label="Durée des messages" className="px-2.5 py-2 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">⏱ {expiryLabel}</button>
@@ -312,6 +331,15 @@ export default function ChatClient() {
             </div>
           )
         })}
+        {(() => {
+          const last = [...messages].reverse().find((x: any) => x.sender_id === userId)
+          if (!last) return null
+          const seen = readers.filter((r: any) => r.read_at && new Date(r.read_at) >= new Date(last.created_at))
+          const label = conv?.is_group
+            ? (seen.length ? `Vu par ${seen.length} membre${seen.length > 1 ? 's' : ''}` : 'Envoyé')
+            : (seen.length ? 'Vu' : 'Envoyé')
+          return <p className="text-right text-[11px] text-slate-500 pr-1">{label}</p>
+        })()}
         <div ref={bottomRef} />
       </main>
 
