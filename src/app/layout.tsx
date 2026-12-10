@@ -4,7 +4,6 @@ import './globals.css'
 import BottomNav from '@/components/BottomNav'
 import AndroidBackHandler from '@/components/AndroidBackHandler'
 import NetworkStatus from '@/components/NetworkStatus'
-import WebPopupGate from '@/components/WebPopupGate'
 import PushNotificationSetup from '@/components/PushNotificationSetup'
 import DeepLinkHandler from '@/components/DeepLinkHandler'
 import AlertToastHost from '@/components/AlertToastHost'
@@ -53,15 +52,15 @@ export default function RootLayout({
       </head>
       <body className={`${inter.className} bg-slate-50`}>
         <NetworkStatus />
-        <WebPopupGate><AppUpdateGate /></WebPopupGate>
+        <AppUpdateGate />
         <AndroidBackHandler />
-        <WebPopupGate><PushNotificationSetup /></WebPopupGate>
+        <PushNotificationSetup />
         <DeepLinkHandler />
-        <WebPopupGate><AlertToastHost /></WebPopupGate>
+        <AlertToastHost />
         <LeekPayReturn />
         <MaintenanceGate />
-        <WebPopupGate><UserNotices /></WebPopupGate>
-        <WebPopupGate><ErrorReporter /></WebPopupGate>
+        <UserNotices />
+        <ErrorReporter />
         {children}
         <BottomNav />
       </body>
