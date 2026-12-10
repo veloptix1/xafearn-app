@@ -396,7 +396,7 @@ export default function MessagesPage() {
       }, 1000)
     } catch {
       releaseMic()
-      setError('Micro non autorisé.')
+      setError('Micro refusé. Active-le dans Paramètres du téléphone > Applications > XAFEARN > Autorisations.')
     }
   }
 
@@ -556,7 +556,11 @@ export default function MessagesPage() {
           ) : (
             <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-bold text-white ${isGroup ? 'bg-emerald-500' : 'bg-sky-500'}`}>{title.charAt(0)}</div>
           )}
-          <p className="font-bold text-slate-900 text-base truncate flex-1">{title}</p>
+          {activeConv?.is_group ? (
+              <button onClick={() => router.push(`/dashboard/messages/groupe#${activeConv.id}`)} className="font-bold text-slate-900 text-base truncate flex-1 text-left">{title}</button>
+            ) : (
+              <p className="font-bold text-slate-900 text-base truncate flex-1">{title}</p>
+            )}
         </header>
 
         <div ref={scrollRef} onScroll={onScrollMessages} className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-2">
