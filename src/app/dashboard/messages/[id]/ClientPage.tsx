@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { uploadVideoToCloudinary } from '@/lib/cloudinary'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
@@ -153,8 +154,20 @@ export default function ChatClient() {
     } finally { setSending(false) }
   }
 
-  const uploadFile = async (file: File, kind: 'image' | 'audio' | 'file') => {
+  const uploadFile = async (file: File, kind: 'image' | 'audio' | 'file' | 'video') => {
     if (!convId) return
+    if (kind === 'video') {
+      if (file.size > 100 * 1024 * 1024) return flash('Vidéo trop lourde (100 Mo maximum).', false)
+      setSending(true)
+      try {
+        const url = await uploadVideoToCloudinary(file, 'xafearn/messages')
+        await insertMessage({ content: null, message_type: 'video', media_url: url, reply_to_id: replyTo?.id || null })
+        setReplyTo(null)
+      } catch (e: any) {
+        flash(e.message || 'Envoi de la vidéo impossible', false)
+      } finally { setSending(false) }
+      return
+    }
     if (file.size > MAX_FILE) return flash('Fichier trop lourd (20 Mo maximum).', false)
     setSending(true)
     try {
@@ -244,6 +257,7 @@ export default function ChatClient() {
     if (m.deleted_at) return <p className="italic text-[13px] opacity-70">Message supprimé</p>
     const url = urls[m.media_url] || (m.media_url?.startsWith('https://') ? m.media_url : '')
     if (m.message_type === 'image') return url ? <img src={url} alt="" className="rounded-xl max-h-72 object-cover" /> : <p className="text-xs opacity-70">Chargement…</p>
+    if (m.message_type === 'video') return url ? <video controls playsInline preload="metadata" src={url} className="rounded-xl max-h-72 w-full bg-black" /> : <p className="text-xs opacity-70">Chargement…</p>
     if (m.message_type === 'audio') return url ? <audio controls src={url} className="max-w-full" /> : <p className="text-xs opacity-70">Chargement…</p>
     if (m.message_type === 'file') return <a href={url || '#'} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 underline text-[13px]">📎 {m.content || 'Fichier'}</a>
     return <p className="whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.content}{m.edited_at && <span className="text-[10px] opacity-60 ml-1">(modifié)</span>}</p>
@@ -344,7 +358,7 @@ export default function ChatClient() {
             )}
           </>
         )}
-        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f, 'image'); e.target.value = '' }} />
+        <input ref={photoRef} type="file" accept="image/*,video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f, f.type.startsWith('video/') ? 'video' : 'image'); e.target.value = '' }} />
         <input ref={fileRef} type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f, f.type.startsWith('audio/') ? 'audio' : 'file'); e.target.value = '' }} />
       </footer>
 
