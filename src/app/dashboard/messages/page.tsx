@@ -394,9 +394,8 @@ export default function MessagesPage() {
         setRecordTime(elapsed)
         if (elapsed >= MAX_AUDIO_SECONDS) stopRecording()
       }, 1000)
-    } catch {
-      releaseMic()
-      setError('Micro refusé. Active-le dans Paramètres du téléphone > Applications > XAFEARN > Autorisations.')
+    } catch (err: any) {
+      setError(`Micro indisponible (${err?.name || 'erreur'} : ${err?.message || 'inconnue'}). Envoie ce message au support.`)
     }
   }
 
