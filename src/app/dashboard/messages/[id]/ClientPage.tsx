@@ -296,7 +296,7 @@ export default function ChatClient() {
         <button onClick={() => router.push('/dashboard/messages')} aria-label="Retour" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">←</button>
         <div className="flex-1 min-w-0">
           {conv?.is_group ? (
-            <button onClick={() => router.push(`/dashboard/messages/${convId}/groupe`)} className="font-black text-slate-900 truncate text-left w-full">{title}</button>
+            <button onClick={() => router.push(`/dashboard/messages/groupe#${convId}`)} className="font-black text-slate-900 truncate text-left w-full">{title}</button>
           ) : (
             <p className="font-black text-slate-900 truncate">{title}</p>
           )}
