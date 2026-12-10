@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { uploadVideoToCloudinary } from '@/lib/cloudinary'
 
 const TYPES = [
   { key: 'preuves_refusees', label: 'Preuves refusées', desc: 'Preuves de tâches refusées' },
@@ -42,6 +43,37 @@ export default function AdminSuppressionPage() {
       setLoading(false)
     })()
   }, [supabase, router, load])
+
+  async function migrateNetworkVideos() {
+    if (!confirm('Migrer les vidéos du réseau vers Cloudinary ? Les publications sont conservées ; seul le lien change, puis l\'ancien fichier est supprimé.')) return
+    setBusy(true)
+    let done = 0
+    const failed: string[] = []
+    for (let round = 0; round < 500; round++) {
+      const { data: list, error } = await supabase.rpc('admin_video_migration_batch', { p_limit: 5, p_exclude: failed })
+      if (error) { setBusy(false); return showMsg('Erreur : ' + error.message) }
+      const items: { id: string; url: string; path: string }[] = Array.isArray(list) ? list : []
+      if (items.length === 0) break
+      for (const it of items) {
+        try {
+          const res = await fetch(it.url)
+          if (!res.ok) throw new Error('téléchargement')
+          const blob = await res.blob()
+          const file = new File([blob], `${it.id}.mp4`, { type: blob.type || 'video/mp4' })
+          const newUrl = await uploadVideoToCloudinary(file)
+          const { data: saved } = await supabase.rpc('admin_video_migration_save', { p_id: it.id, p_url: newUrl })
+          if (!saved?.success) throw new Error('enregistrement')
+          await supabase.storage.from('campaign-images').remove([it.path])
+          done++
+        } catch {
+          failed.push(it.id)
+        }
+      }
+    }
+    setBusy(false)
+    showMsg(`${done} vidéo(s) migrée(s)${failed.length ? `, ${failed.length} en échec` : ''}`)
+    void load()
+  }
 
   async function freeOrphans() {
     if (!confirm('Supprimer les fichiers vidéo qui ne sont liés à aucune preuve ? Les preuves validées ne sont jamais touchées.')) return
@@ -137,6 +169,7 @@ export default function AdminSuppressionPage() {
           <p className="text-[11px] text-slate-500">Supprime les vidéos des preuves refusées plus anciennes que le délai ci-dessus, et retire leurs lignes.</p>
           <button onClick={freeStorage} disabled={busy} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50">Libérer le stockage</button>
           <button onClick={freeOrphans} disabled={busy} className="w-full py-3 bg-rose-500 text-white font-bold rounded-xl disabled:opacity-50">Supprimer les fichiers orphelins</button>
+          <button onClick={migrateNetworkVideos} disabled={busy} className="w-full py-3 bg-sky-600 text-white font-bold rounded-xl disabled:opacity-50">Migrer les vidéos du réseau vers Cloudinary</button>
         </section>
 
         {TYPES.map((t) => (
