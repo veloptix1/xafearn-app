@@ -43,6 +43,24 @@ export default function AdminSuppressionPage() {
     })()
   }, [supabase, router, load])
 
+  async function freeOrphans() {
+    if (!confirm('Supprimer les fichiers vidéo qui ne sont liés à aucune preuve ? Les preuves validées ne sont jamais touchées.')) return
+    setBusy(true)
+    let total = 0
+    for (let round = 0; round < 50; round++) {
+      const { data: list, error: e1 } = await supabase.rpc('admin_storage_orphans')
+      if (e1) { setBusy(false); return showMsg('Erreur : ' + e1.message) }
+      const names: string[] = Array.isArray(list) ? list : []
+      if (names.length === 0) break
+      const { error } = await supabase.storage.from('proof-videos').remove(names)
+      if (error) { setBusy(false); return showMsg('Suppression impossible : ' + error.message + ' (' + total + ' supprimés)') }
+      total += names.length
+    }
+    setBusy(false)
+    showMsg(total > 0 ? `${total} fichier(s) orphelin(s) supprimé(s)` : 'Aucun fichier orphelin')
+    void load()
+  }
+
   async function freeStorage() {
     const d = parseInt(days || '2', 10)
     const { data: list, error: e1 } = await supabase.rpc('admin_storage_candidates', { p_days: d })
@@ -115,6 +133,7 @@ export default function AdminSuppressionPage() {
           <p className="text-sm font-black text-slate-900">Libérer le stockage</p>
           <p className="text-[11px] text-slate-500">Supprime les vidéos des preuves refusées plus anciennes que le délai ci-dessus, et retire leurs lignes.</p>
           <button onClick={freeStorage} disabled={busy} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50">Libérer le stockage</button>
+          <button onClick={freeOrphans} disabled={busy} className="w-full py-3 bg-rose-500 text-white font-bold rounded-xl disabled:opacity-50">Supprimer les fichiers orphelins</button>
         </section>
 
         {TYPES.map((t) => (
