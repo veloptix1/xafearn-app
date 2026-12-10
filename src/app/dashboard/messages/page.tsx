@@ -111,16 +111,13 @@ export default function MessagesPage() {
   // Chargement initial
   const loadConversations = useCallback(
     async (userId: string) => {
-      const { data, error: err } = await supabase
-        .from('conversations')
-        .select(CONV_SELECT)
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
-        .order('last_message_at', { ascending: false })
-      if (err) {
+      // Directes + groupes dont le membre est participant (dont le groupe officiel)
+      const { data, error: err } = await supabase.rpc('list_my_conversations')
+      if (err || !data?.success) {
         setError('Impossible de charger les conversations.')
         return
       }
-      setConversations((data ?? []) as unknown as Conversation[])
+      setConversations((data.items ?? []) as unknown as Conversation[])
     },
     [supabase]
   )
