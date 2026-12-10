@@ -81,6 +81,7 @@ export default function MessagesPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const audioPickRef = useRef<HTMLInputElement>(null)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -395,7 +396,12 @@ export default function MessagesPage() {
         if (elapsed >= MAX_AUDIO_SECONDS) stopRecording()
       }, 1000)
     } catch (err: any) {
-      setError(`Micro indisponible (${err?.name || 'erreur'} : ${err?.message || 'inconnue'}). Envoie ce message au support.`)
+      if (err?.name === 'NotAllowedError') {
+        // Repli : sélecteur audio du téléphone (enregistrement avec l'application de son choix)
+        audioPickRef.current?.click()
+        return
+      }
+      setError(`Micro indisponible (${err?.name || 'erreur'} : ${err?.message || 'inconnue'}).`)
     }
   }
 
@@ -631,6 +637,19 @@ export default function MessagesPage() {
 
         <form onSubmit={sendMessage} className="bg-white border-t px-3 pt-3 flex items-center gap-2 shrink-0" style={bottomInset}>
           <input type="file" ref={fileInputRef} accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageUpload} className="hidden" />
+            <input type="file" ref={audioPickRef} accept="audio/*" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try {
+                const ext = (f.name.split('.').pop() || 'm4a').toLowerCase()
+                const url = await uploadMedia(f, 'vocal', ext, f.type || 'audio/mp4')
+                if (!url) return
+                await sendMedia('audio', url, 'Vocal')
+              } catch (err: any) {
+                setError(err?.message || 'Envoi du vocal impossible')
+              }
+            }} />
           <button type="button" aria-label="Envoyer une image" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="w-11 h-11 bg-slate-100 rounded-full flex items-center justify-center shrink-0 active:bg-slate-200">
             {uploading ? <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" /> : <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>}
           </button>
