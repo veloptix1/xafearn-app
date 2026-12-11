@@ -1,4 +1,5 @@
-import { SITE_URL } from '@/lib/config'
+// Adresse canonique (www) : pas de redirection, requêtes POST fiables
+const API_BASE = 'https://www.getagriculture.store'
 import { createClient } from '@/lib/supabase/client'
 
 /** MoneyFusion est-il activé par l'admin ? (activé par défaut) */
@@ -18,7 +19,7 @@ export async function startMoneyFusion(kind: 'recharge' | 'activation', amount?:
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('Connecte-toi pour payer.')
   const body = kind === 'recharge' ? { kind, amount: Math.round(Number(amount)) } : { kind }
-  const res = await fetch(`${SITE_URL}/api/moneyfusion/create`, {
+  const res = await fetch(`${API_BASE}/api/moneyfusion/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(body),

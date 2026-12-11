@@ -17,7 +17,7 @@ export default function LeekPayReturn() {
           method: 'POST',
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
-        await fetch(`${SITE_URL}/api/moneyfusion/check`, {
+        await fetch('https://www.getagriculture.store/api/moneyfusion/check', {
           method: 'POST',
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
