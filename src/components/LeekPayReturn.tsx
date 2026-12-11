@@ -17,6 +17,10 @@ export default function LeekPayReturn() {
           method: 'POST',
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
+        await fetch(`${SITE_URL}/api/moneyfusion/check`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        })
       } catch { /* sans réseau : on réessaiera au prochain retour */ }
     }
     document.addEventListener('visibilitychange', check)

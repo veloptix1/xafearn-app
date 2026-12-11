@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { moneyFusionEnabled, startMoneyFusion } from '@/lib/moneyfusion'
 import PageHeader from '@/components/PageHeader'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
 import { useOnReturn } from '@/lib/useOnReturn'
@@ -87,7 +88,10 @@ export default function BuyCoinsPage() {
       if (method === 'balance') {
         await buyWithBalance()
       } else if (method === 'leekpay') {
-        const url = await startLeekPay(rechargeFor(finalAmount, balance), `Recharge pour ${coinsToReceive} jetons`)
+        const mf = await moneyFusionEnabled(supabase)
+        const url = mf
+          ? await startMoneyFusion('recharge', rechargeFor(finalAmount, balance))
+          : await startLeekPay(rechargeFor(finalAmount, balance), `Recharge pour ${coinsToReceive} jetons`)
         await openExternal(url)
         setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour obtenir tes jetons.')
       } else {

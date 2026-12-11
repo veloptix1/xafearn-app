@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { moneyFusionEnabled, startMoneyFusion } from '@/lib/moneyfusion'
 import PageHeader from '@/components/PageHeader'
 import PaymentChannels, { type Route } from '@/components/PaymentChannels'
 import ReferralPlan from '@/components/ReferralPlan'
@@ -31,6 +32,8 @@ export default function ActivationPage() {
   const [route, setRoute] = useState<Route | null>(null)
   const [processing, setProcessing] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
+  const [mfOn, setMfOn] = useState(false)
+  useEffect(() => { moneyFusionEnabled(supabase).then(setMfOn) }, [supabase])
   const [proofId, setProofId] = useState<string | null>(null)
   const [proofText, setProofText] = useState('')
 
@@ -141,6 +144,19 @@ export default function ActivationPage() {
               <ReferralPlan />
               <div className="h-4" />
               <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
+              {mfOn && (
+                <button type="button" onClick={async () => {
+                  try {
+                    const url = await startMoneyFusion('activation')
+                    await openExternal(url)
+                    setInfo('Paiement ouvert. Ton compte est activé automatiquement dès que le paiement est confirmé.')
+                  } catch (e: any) {
+                    setInfo(e?.message || 'Paiement impossible pour le moment.')
+                  }
+                }} className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-4 font-black text-white shadow-lg shadow-sky-500/30">
+                  Payer et activer automatiquement (MoneyFusion)
+                </button>
+              )}
               {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
               {proofId && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">

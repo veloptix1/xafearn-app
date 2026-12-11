@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { moneyFusionEnabled, startMoneyFusion } from '@/lib/moneyfusion'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
 import { useOnReturn } from '@/lib/useOnReturn'
 import { DEFAULT_PAYMENT_SETTINGS, loadPaymentSettings, openExternal, rechargeFor, startLeekPay, type PaymentMethod, type PaymentSettings } from '@/lib/payments'
@@ -120,7 +121,10 @@ export default function CreerAnnoncePage() {
         return
       }
       if (paymentMethod === 'leekpay') {
-        const url = await startLeekPay(rechargeFor(budget, balance), `Recharge campagne : ${title}`.slice(0, 100))
+        const mf = await moneyFusionEnabled(supabase)
+        const url = mf
+          ? await startMoneyFusion('recharge', rechargeFor(budget, balance))
+          : await startLeekPay(rechargeFor(budget, balance), `Recharge campagne : ${title}`.slice(0, 100))
         await openExternal(url)
         setInfo('Termine le paiement puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour lancer ta campagne.')
         return
