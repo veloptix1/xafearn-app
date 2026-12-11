@@ -249,9 +249,10 @@ function Reports({ rpc, flash, openUser, version, bump, perms }: Ctx) {
 }
 
 /* ───────────────────────────── ÉQUIPE ───────────────────────────── */
-const ROLES = [['finance', '💰 Finance', 'Trésorerie, retraits, alertes financières'], ['moderation', '🛡️ Modération', 'Restrictions, suspensions, signalements'], ['support', '🎧 Support', 'Tickets et demandes des membres'], ['comms', '📣 Communication', 'Bandeaux, messages groupés, notifications'], ['growth', '📈 Croissance', 'Campagnes, statistiques et parrainage'], ['viewer', '👁️ Lecture seule', 'Consulte les tableaux de bord, sans rien modifier']]
+const FALLBACK_ROLES = [['finance', '💰 Finance', 'Trésorerie, retraits, alertes financières'], ['moderation', '🛡️ Modération', 'Restrictions, suspensions, signalements'], ['support', '🎧 Support', 'Tickets et demandes des membres'], ['comms', '📣 Communication', 'Bandeaux, messages groupés, notifications'], ['growth', '📈 Croissance', 'Campagnes, statistiques et parrainage'], ['viewer', '👁️ Lecture seule', 'Consulte les tableaux de bord, sans rien modifier']]
 
 export function TeamTab({ rpc, flash, openUser, version, bump }: Ctx) {
+  const [ROLES, setROLES] = useState<string[][]>(FALLBACK_ROLES)
   const [staff, setStaff] = useState<any[] | null>(null)
   const [q, setQ] = useState('')
   const [results, setResults] = useState<any[]>([])
@@ -260,6 +261,7 @@ export function TeamTab({ rpc, flash, openUser, version, bump }: Ctx) {
     ;(async () => {
       try {
         setStaff((await rpc('control_staff_list')) || [])
+        { const cat = await rpc('control_role_catalog'); if (Array.isArray(cat) && cat.length) setROLES(cat.filter((r: any) => r.enabled !== false).map((r: any) => [r.role, r.label, r.description])) }
       } catch (e) {
         flash((e as Error).message, false)
         setStaff([])
