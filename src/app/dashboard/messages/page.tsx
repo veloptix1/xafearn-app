@@ -217,6 +217,8 @@ export default function MessagesPage() {
 
   // --- Ouverture / fermeture (le bouton retour Android ferme le chat) ---
   const openChat = (conv: Conversation) => {
+    // Ouvrir la conversation = l'avoir lue (le badge se met à jour)
+    void supabase.rpc('mark_conversation_read', { p_conv: conv.id })
     stickToBottom.current = true
     setMessages([])
     setReplyTo(null)

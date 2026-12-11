@@ -34,12 +34,10 @@ export default function DashboardPage() {
           setProfile(data)
           setIsAnnonceurMode(data.role === 'annonceur')
 
-          const { data: convs } = await supabase.from('conversations').select('id').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-          if (convs && convs.length > 0) {
-            const convIds = convs.map(c => c.id)
-            const { count } = await supabase.from('messages').select('*', { count: 'exact', head: true }).in('conversation_id', convIds).eq('is_read', false).neq('sender_id', user.id)
-            setUnreadMessages(count || 0)
-          }
+          // Non lus = messages reçus après la dernière lecture de chaque conversation
+          const { data: unread } = await supabase.rpc('my_unread_counts')
+          const total = unread && typeof unread === 'object' ? Object.values(unread as Record<string, number>).reduce((a, b) => a + Number(b || 0), 0) : 0
+          setUnreadMessages(total)
         }
 
         const hasSeenPopup = sessionStorage.getItem('hasSeenSeriesPopup')
