@@ -104,14 +104,6 @@ export default function CreerAnnoncePage() {
   useOnReturn(refreshProfile)
 
   const processPayment = async () => {
-    if (mfOn) {
-      setPaying(true)
-      try {
-        const url = await startMoneyFusion('recharge', rechargeFor(budget, profile?.balance || 0))
-        await openExternal(url)
-      } catch (e: any) { setInfo(e?.message || 'Paiement impossible pour le moment.') } finally { setPaying(false) }
-      return
-    }
     setError(null)
     setInfo(null)
     setPaying(true)
@@ -131,10 +123,12 @@ export default function CreerAnnoncePage() {
         return
       }
       if (paymentMethod === 'leekpay') {
-        const mf = await moneyFusionEnabled(supabase)
-        const url = mf
-          ? await startMoneyFusion('recharge', rechargeFor(budget, balance))
-          : await startLeekPay(rechargeFor(budget, balance), `Recharge campagne : ${title}`.slice(0, 100))
+        let url: string
+        try {
+          url = (await moneyFusionEnabled(supabase)) ? await startMoneyFusion('recharge', rechargeFor(budget, balance)) : await startLeekPay(rechargeFor(budget, balance), `Recharge campagne : ${title}`.slice(0, 100))
+        } catch {
+          url = await startLeekPay(rechargeFor(budget, balance), `Recharge campagne : ${title}`.slice(0, 100))
+        }
         await openExternal(url)
         setInfo('Termine le paiement puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour lancer ta campagne.')
         return
@@ -292,7 +286,6 @@ export default function CreerAnnoncePage() {
 
             <div className="mb-5">
               {!mfOn && <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />}
-              {mfOn && <p className="text-sm text-slate-600">Paiement sécurisé par MoneyFusion. Tu seras redirigé pour payer.</p>}
             </div>
 
             {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 mb-4 leading-relaxed">{info}</div>}

@@ -83,13 +83,6 @@ export default function BuyCoinsPage() {
   }
 
   const handlePay = async () => {
-    if (mfOn) {
-      try {
-        const url = await startMoneyFusion('recharge', rechargeFor(finalAmount, balance))
-        await openExternal(url)
-      } catch (e: any) { setInfo(e?.message || 'Paiement impossible pour le moment.') }
-      return
-    }
     if (!isValidAmount) return alert(`Le minimum est de ${MIN_FCFA} FCFA.`)
     setIsProcessing(true)
     setInfo(null)
@@ -97,10 +90,12 @@ export default function BuyCoinsPage() {
       if (method === 'balance') {
         await buyWithBalance()
       } else if (method === 'leekpay') {
-        const mf = await moneyFusionEnabled(supabase)
-        const url = mf
-          ? await startMoneyFusion('recharge', rechargeFor(finalAmount, balance))
-          : await startLeekPay(rechargeFor(finalAmount, balance), `Recharge pour ${coinsToReceive} jetons`)
+        let url: string
+        try {
+          url = (await moneyFusionEnabled(supabase)) ? await startMoneyFusion('recharge', rechargeFor(finalAmount, balance)) : await startLeekPay(rechargeFor(finalAmount, balance), `Recharge pour ${coinsToReceive} jetons`)
+        } catch {
+          url = await startLeekPay(rechargeFor(finalAmount, balance), `Recharge pour ${coinsToReceive} jetons`)
+        }
         await openExternal(url)
         setInfo('Termine le paiement, puis reviens ici : ton solde se met à jour tout seul. Choisis ensuite « Mon solde » pour obtenir tes jetons.')
       } else {
@@ -216,7 +211,7 @@ export default function BuyCoinsPage() {
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <h2 className="font-bold text-slate-900 mb-3 text-sm">Moyen de paiement</h2>
-          {!mfOn && <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />}
+          <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />
         </div>
 
         {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
