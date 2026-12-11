@@ -22,6 +22,7 @@ export default function AdminCanauxPage() {
   const [busy, setBusy] = useState(false)
   const [channels, setChannels] = useState<Record<string, Chan> | null>(null)
   const [openC, setOpenC] = useState<string | null>(null)
+  const [mfOn, setMfOn] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3000) }
 
@@ -29,6 +30,8 @@ export default function AdminCanauxPage() {
     const { data, error } = await supabase.rpc('get_payment_routes')
     if (error || !data?.success) return showMsg('Chargement impossible')
     setChannels(data.channels)
+    const { data: prov } = await supabase.rpc('get_payment_providers')
+    if (prov) setMfOn(!!prov.moneyfusion)
   }, [supabase])
 
   useEffect(() => {
@@ -68,6 +71,21 @@ export default function AdminCanauxPage() {
       </header>
 
       <div className="p-4 max-w-md mx-auto space-y-5">
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-black text-slate-900">MoneyFusion</p>
+            <p className="text-[11px] text-slate-500">Activé par défaut. Désactivé, il est masqué et refusé ; les autres moyens restent disponibles.</p>
+          </div>
+          <button type="button" onClick={async () => {
+            const next = !mfOn
+            const { data, error } = await supabase.rpc('admin_set_provider', { p_key: 'moneyfusion', p_enabled: next })
+            if (error || !data?.success) return alert('Erreur : ' + (error?.message || data?.error))
+            setMfOn(next)
+          }} className={`shrink-0 w-11 h-6 rounded-full p-0.5 transition ${mfOn ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+            <span className={`block w-5 h-5 rounded-full bg-white shadow transition ${mfOn ? 'translate-x-5' : ''}`} />
+          </button>
+        </section>
+
         <p className="text-[12px] text-slate-500 leading-relaxed">Un canal, un pays ou un réseau désactivé apparaît « Indisponible » pour les membres. Réactive-le quand il revient.</p>
 
         {channels && SECTIONS.map((sec) => {
