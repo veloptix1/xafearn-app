@@ -143,7 +143,7 @@ export default function ActivationPage() {
             <div className="space-y-4">
               <ReferralPlan />
               <div className="h-4" />
-              <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
+              {!mfOn && <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />}
               {mfOn && (
                 <button type="button" onClick={async () => {
                   try {

@@ -36,6 +36,8 @@ export default function BuyCoinsPage() {
   const [method, setMethod] = useState<PaymentMethod>('balance')
   const [isProcessing, setIsProcessing] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
+  const [mfOn, setMfOn] = useState(false)
+  useEffect(() => { moneyFusionEnabled(supabase).then(setMfOn) }, [])
 
   const refreshProfile = useCallback(async () => {
     const {
@@ -81,6 +83,13 @@ export default function BuyCoinsPage() {
   }
 
   const handlePay = async () => {
+    if (mfOn) {
+      try {
+        const url = await startMoneyFusion('recharge', rechargeFor(finalAmount, balance))
+        await openExternal(url)
+      } catch (e: any) { setInfo(e?.message || 'Paiement impossible pour le moment.') }
+      return
+    }
     if (!isValidAmount) return alert(`Le minimum est de ${MIN_FCFA} FCFA.`)
     setIsProcessing(true)
     setInfo(null)
@@ -207,7 +216,7 @@ export default function BuyCoinsPage() {
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <h2 className="font-bold text-slate-900 mb-3 text-sm">Moyen de paiement</h2>
-          <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />
+          {!mfOn && <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />}
         </div>
 
         {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}

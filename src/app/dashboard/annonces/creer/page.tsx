@@ -46,6 +46,8 @@ export default function CreerAnnoncePage() {
   const [settings, setSettings] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
   const [paying, setPaying] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
+  const [mfOn, setMfOn] = useState(false)
+  useEffect(() => { moneyFusionEnabled(supabase).then(setMfOn) }, [])
   const [showPaymentModal, setShowPaymentModal] = useState(false)
 
   const duration = 7
@@ -102,6 +104,14 @@ export default function CreerAnnoncePage() {
   useOnReturn(refreshProfile)
 
   const processPayment = async () => {
+    if (mfOn) {
+      setPaying(true)
+      try {
+        const url = await startMoneyFusion('recharge', rechargeFor(budget, profile?.balance || 0))
+        await openExternal(url)
+      } catch (e: any) { setInfo(e?.message || 'Paiement impossible pour le moment.') } finally { setPaying(false) }
+      return
+    }
     setError(null)
     setInfo(null)
     setPaying(true)
@@ -281,7 +291,8 @@ export default function CreerAnnoncePage() {
             <p className="text-sm text-slate-500 mb-5">Montant : <strong className="text-slate-900">{budget.toLocaleString('fr-FR')} FCFA</strong></p>
 
             <div className="mb-5">
-              <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />
+              {!mfOn && <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />}
+              {mfOn && <p className="text-sm text-slate-600">Paiement sécurisé par MoneyFusion. Tu seras redirigé pour payer.</p>}
             </div>
 
             {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 mb-4 leading-relaxed">{info}</div>}
