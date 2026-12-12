@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import NotificationBell from '@/components/NotificationBell'
 import CyberTile from '@/components/CyberTile'
-import WelcomePopup from '@/components/WelcomePopup'
 import BottomNav from '@/components/BottomNav'
 import MiningTeaser from '@/components/MiningTeaser'
 
@@ -17,9 +16,7 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [isAnnonceurMode, setIsAnnonceurMode] = useState(false)
-  const [showSeriesPopup, setShowSeriesPopup] = useState(false)
   const [unreadMessages, setUnreadMessages] = useState(0)
-  const [showReferralPopup, setShowReferralPopup] = useState(false)
 
   useEffect(() => {
     async function loadData() {
@@ -40,21 +37,6 @@ export default function DashboardPage() {
           setUnreadMessages(total)
         }
 
-        const hasSeenPopup = sessionStorage.getItem('hasSeenSeriesPopup')
-        if (!hasSeenPopup) {
-          setTimeout(() => {
-            setShowSeriesPopup(true)
-            sessionStorage.setItem('hasSeenSeriesPopup', 'true')
-          }, 1500)
-        }
-
-        const hasSeenReferralPopup = sessionStorage.getItem('hasSeenReferralPopup')
-        if (!hasSeenReferralPopup) {
-          setTimeout(() => {
-            setShowReferralPopup(true)
-            sessionStorage.setItem('hasSeenReferralPopup', 'true')
-          }, 2500)
-        }
       } catch (err) {
         console.error(err)
       } finally {
@@ -72,59 +54,10 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 pb-24">
-      <WelcomePopup />
 
       {/* Popup Parrainage */}
-      {showReferralPopup && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[150] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300">
-          <div className="bg-gradient-to-br from-sky-500 to-blue-600 rounded-3xl p-5 text-white shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-white/20 rounded-full blur-2xl transform translate-x-8 -translate-y-8"></div>
-            <button onClick={() => setShowReferralPopup(false)} className="absolute top-3 right-3 w-7 h-7 bg-white/20 rounded-full flex items-center justify-center text-white active:bg-white/30 transition z-20">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-            <div className="relative z-10">
-              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center mb-3 backdrop-blur-sm">
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </div>
-              <h3 className="font-black text-lg mb-1 leading-tight">Gagne 500 F par personne invitée ! 🎉</h3>
-              <p className="text-sky-100 text-xs mb-4 leading-relaxed">Tu peux désormais gagner de l'argent en partageant ton lien de parrainage.</p>
-              <Link href="/dashboard/mon-lien" onClick={() => setShowReferralPopup(false)} className="block w-full py-3 bg-white text-sky-600 font-bold rounded-xl text-center shadow-md active:scale-95 transition text-sm">
-                Tester maintenant
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Popup Formations */}
-      {showSeriesPopup && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-sm p-6 relative shadow-2xl overflow-hidden">
-            <button onClick={() => setShowSeriesPopup(false)} className="absolute top-4 right-4 z-20 text-slate-400 active:text-slate-700 bg-slate-100 p-1.5 rounded-full transition">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-100 rounded-full blur-2xl transform translate-x-10 -translate-y-10"></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-indigo-100 rounded-full blur-xl transform -translate-x-10 translate-y-10"></div>
-            <div className="relative z-10 text-center">
-              <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/30 transform rotate-3">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-              </div>
-              <h2 className="text-xl font-black text-slate-900 mb-2">Apprends, enseigne et gagne !</h2>
-              <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-                Suis des formations leçon par leçon, ou vends la tienne : tu es payé à chaque leçon débloquée.
-              </p>
-              <div className="space-y-3">
-                <Link href="/series" onClick={() => setShowSeriesPopup(false)} className="block w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold rounded-xl shadow-md active:scale-95 transition">
-                  Voir les formations
-                </Link>
-                <Link href="/dashboard/studio" onClick={() => setShowSeriesPopup(false)} className="block w-full py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl active:scale-95 transition">
-                  Mon studio formateur
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Header */}
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 py-3 sticky top-0 z-50 flex justify-between items-center">

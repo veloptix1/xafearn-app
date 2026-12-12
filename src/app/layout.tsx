@@ -9,6 +9,7 @@ import DeepLinkHandler from '@/components/DeepLinkHandler'
 import AlertToastHost from '@/components/AlertToastHost'
 import LeekPayReturn from '@/components/LeekPayReturn'
 import MaintenanceGate from '@/components/MaintenanceGate'
+import AdminPopupHost from '@/components/AdminPopupHost'
 import UserNotices from '@/components/UserNotices'
 import ErrorReporter from '@/components/ErrorReporter'
 import AppUpdateGate from '@/components/AppUpdateGate'
@@ -59,6 +60,7 @@ export default function RootLayout({
         <AlertToastHost />
         <LeekPayReturn />
         <MaintenanceGate />
+        <AdminPopupHost />
         <UserNotices />
         <ErrorReporter />
         {children}
