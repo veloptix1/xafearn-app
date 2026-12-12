@@ -18,6 +18,7 @@ export default function AdminActivationsPage() {
   const [busy, setBusy] = useState(false)
   const [items, setItems] = useState<Req[]>([])
   const [lpLink, setLpLink] = useState('')
+  const [commis, setCommis] = useState<Record<string, boolean>>({})
   const [reason, setReason] = useState<Record<string, string>>({})
   const [toast, setToast] = useState<string | null>(null)
   const showMsg = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3500) }
@@ -46,7 +47,7 @@ export default function AdminActivationsPage() {
     const text = `Valider l'activation de ${r.user_name} (${fmt(r.amount)} FCFA débités) ?\n\n` + (credited.length ? 'Versements :\n' + credited.join('\n') : 'Aucun parrain Premium : pas de versement.')
     if (!confirm(text)) return
     setBusy(true)
-    const { data, error } = await supabase.rpc('admin_validate_premium_request', { p_id: r.id })
+    const { data, error } = await supabase.rpc('admin_validate_premium_request', { p_id: r.id, p_commissions: commis[r.id] ?? true })
     setBusy(false)
     if (error || !data?.success) return showMsg('Erreur : ' + (error?.message || data?.error))
     showMsg(`Activation validée. ${credited.length ? 'Parrains crédités.' : 'Aucun parrain à créditer.'}`)
@@ -114,6 +115,10 @@ export default function AdminActivationsPage() {
 
             <input value={reason[r.id] ?? ''} onChange={(e) => setReason((x) => ({ ...x, [r.id]: e.target.value }))} placeholder="Motif (si refus)" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
             <div className="grid grid-cols-2 gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+                <input type="checkbox" checked={commis[r.id] ?? true} onChange={(e) => setCommis({ ...commis, [r.id]: e.target.checked })} />
+                Distribuer les commissions aux parrains
+              </label>
               <button disabled={busy} onClick={() => reject(r)} className="py-2.5 bg-rose-50 text-rose-600 border border-rose-200 font-bold rounded-xl text-sm disabled:opacity-50">Refuser</button>
               <button disabled={busy} onClick={() => validate(r)} className="py-2.5 bg-emerald-500 text-white font-black rounded-xl text-sm disabled:opacity-50">Valider</button>
             </div>
