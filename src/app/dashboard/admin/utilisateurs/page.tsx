@@ -20,6 +20,7 @@ export default function AdminUsersPage() {
   const [activeTab, setActiveTab] = useState('overview')
   const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [commisUser, setCommisUser] = useState(true)
 
   // Formulaire de modification
   const [editName, setEditName] = useState('')
@@ -140,7 +141,13 @@ export default function AdminUsersPage() {
     if (!confirm(`Voulez-vous ${selectedUser.is_premium ? 'désactiver' : 'activer'} le statut Premium ?`)) return
     setIsProcessing(true)
     try {
-      await supabase.from('profiles').update({ is_premium: !selectedUser.is_premium }).eq('id', selectedUser.id)
+      if (!selectedUser.is_premium) {
+        // Activation : les commissions suivent le choix de l'admin (même règle que la validation)
+        const { data, error } = await supabase.rpc('admin_activate_premium', { p_user: selectedUser.id, p_commissions: commisUser })
+        if (error || !data?.success) throw new Error(data?.error || error?.message || 'Activation impossible')
+      } else {
+        await supabase.from('profiles').update({ is_premium: false }).eq('id', selectedUser.id)
+      }
       const newStatus = !selectedUser.is_premium
       setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, is_premium: newStatus } : u))
       setSelectedUser({ ...selectedUser, is_premium: newStatus })
@@ -306,6 +313,10 @@ export default function AdminUsersPage() {
 
                   {/* Actions rapides */}
                   <div className="grid grid-cols-2 gap-2 pt-4">
+                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700 mb-2">
+                      <input type="checkbox" checked={commisUser} onChange={(e) => setCommisUser(e.target.checked)} />
+                      Distribuer les commissions aux parrains
+                    </label>
                     <button onClick={togglePremium} disabled={isProcessing} className={`py-3 font-bold text-xs rounded-xl ${selectedUser.is_premium ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'}`}>
                       {selectedUser.is_premium ? 'Retirer Premium' : 'Activer Premium'}
                     </button>
