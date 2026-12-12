@@ -14,11 +14,12 @@ export async function moneyFusionEnabled(supabase?: ReturnType<typeof createClie
 }
 
 /** Crée un paiement MoneyFusion côté site (le montant est calculé et vérifié sur le serveur). Renvoie l'URL de paiement. */
-export async function startMoneyFusion(kind: 'recharge' | 'activation', amount?: number): Promise<string> {
+export async function startMoneyFusion(kind: 'recharge' | 'activation', amount?: number, client?: { nomclient: string; numeroSend: string }): Promise<string> {
   const supabase = createClient()
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('Connecte-toi pour payer.')
-  const body = kind === 'recharge' ? { kind, amount: Math.round(Number(amount)) } : { kind }
+  const body: any = kind === 'recharge' ? { kind, amount: Math.round(Number(amount)) } : { kind }
+  if (client) { body.nomclient = client.nomclient; body.numeroSend = client.numeroSend }
   const res = await fetch(`${API_BASE}/api/moneyfusion/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },

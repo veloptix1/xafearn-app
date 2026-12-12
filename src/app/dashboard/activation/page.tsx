@@ -33,6 +33,17 @@ export default function ActivationPage() {
   const [processing, setProcessing] = useState(false)
   const [info, setInfo] = useState<string | null>(null)
   const [mfOn, setMfOn] = useState(false)
+  const [mfForm, setMfForm] = useState(false)
+  const [mfName, setMfName] = useState('')
+  const [mfPhone, setMfPhone] = useState('')
+  const [mfBusy, setMfBusy] = useState(false)
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }: any) => {
+      if (!data?.user) return
+      const { data: p } = await supabase.from('profiles').select('full_name, phone').eq('id', data.user.id).single()
+      if (p) { setMfName(p.full_name || ''); setMfPhone(p.phone || '') }
+    })
+  }, [supabase])
   useEffect(() => { moneyFusionEnabled(supabase).then(setMfOn) }, [supabase])
   const [proofId, setProofId] = useState<string | null>(null)
   const [proofText, setProofText] = useState('')
@@ -145,17 +156,36 @@ export default function ActivationPage() {
               <div className="h-4" />
               <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
               {mfOn && (
-                <button type="button" onClick={async () => {
-                  try {
-                    const url = await startMoneyFusion('activation')
-                    await openExternal(url)
-                    setInfo('Paiement ouvert. Ton compte est activé automatiquement dès que le paiement est confirmé.')
-                  } catch (e: any) {
-                    setInfo(e?.message || 'Paiement impossible pour le moment.')
-                  }
-                }} className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-4 font-black text-white shadow-lg shadow-sky-500/30">
-                  Payer et activer automatiquement (MoneyFusion)
-                </button>
+                <div className="space-y-3">
+                  {!mfForm ? (
+                    <button type="button" onClick={() => setMfForm(true)} className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-4 font-black text-white shadow-lg shadow-sky-500/30">
+                      Payer et activer automatiquement (MoneyFusion)
+                    </button>
+                  ) : (
+                    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 space-y-3">
+                      <p className="text-sm font-black text-slate-900">Tes informations pour le paiement</p>
+                      <input value={mfName} onChange={(e) => setMfName(e.target.value)} placeholder="Nom complet" className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" />
+                      <input value={mfPhone} onChange={(e) => setMfPhone(e.target.value)} inputMode="tel" placeholder="Numéro de téléphone (ex. 0700000000)" className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" />
+                      <button type="button" disabled={mfBusy} onClick={async () => {
+                        const nomclient = mfName.trim()
+                        const numeroSend = mfPhone.replace(/\D/g, '')
+                        if (nomclient.length < 3) return setInfo('Indique ton nom complet.')
+                        if (numeroSend.length < 8) return setInfo('Indique un numéro de téléphone valide.')
+                        setMfBusy(true)
+                        try {
+                          const url = await startMoneyFusion('activation', undefined, { nomclient, numeroSend })
+                          await openExternal(url)
+                          setInfo('Paiement ouvert. Ton compte est activé automatiquement dès que le paiement est confirmé.')
+                          setMfForm(false)
+                        } catch (e: any) {
+                          setInfo(e?.message || 'Paiement impossible pour le moment.')
+                        } finally { setMfBusy(false) }
+                      }} className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-4 font-black text-white disabled:opacity-50">
+                        {mfBusy ? 'Ouverture…' : 'Envoyer et payer'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
               {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
               {proofId && (
