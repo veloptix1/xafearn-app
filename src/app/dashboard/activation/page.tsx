@@ -135,7 +135,7 @@ export default function ActivationPage() {
       <div className="p-4 max-w-md mx-auto mt-2 space-y-4">
         <div className="bg-gradient-to-br from-amber-400 to-orange-500 rounded-3xl p-6 text-white text-center shadow-lg">
           <h2 className="text-2xl font-black mb-1">Passe au niveau supérieur</h2>
-          <p className="text-amber-100 text-sm">Débloque les tâches Premium et le parrainage à 3 niveaux.</p>
+          <p className="text-amber-100 text-sm">Paiement unique, activation automatique.</p>
         </div>
 
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
@@ -152,14 +152,14 @@ export default function ActivationPage() {
             <div className="w-full py-4 bg-emerald-50 text-emerald-600 font-bold rounded-xl text-center border border-emerald-200">✅ Ton compte est déjà activé</div>
           ) : (
             <div className="space-y-4">
-              <ReferralPlan />
+              {!mfOn && <ReferralPlan />}
               <div className="h-4" />
-              <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />
+              {!mfOn && <PaymentChannels balance={balance} price={price} value={method} onChange={(m, r) => { setMethod(m); setRoute(r) }} />}
               {mfOn && (
                 <div className="space-y-3">
                   {!mfForm ? (
                     <button type="button" onClick={() => setMfForm(true)} className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-4 font-black text-white shadow-lg shadow-sky-500/30">
-                      Payer et activer automatiquement (MoneyFusion)
+                      Payer et activer
                     </button>
                   ) : (
                     <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 space-y-3">
@@ -200,13 +200,13 @@ export default function ActivationPage() {
                   }} className="w-full py-3 bg-sky-500 text-white font-bold rounded-xl text-sm">Envoyer la référence</button>
                 </div>
               )}
-              <button
+              {!mfOn && (<button
                 onClick={handlePay}
                 disabled={processing || (method === 'balance' && balance < price)}
                 className="w-full py-4 bg-slate-900 text-white font-bold rounded-xl shadow-md disabled:opacity-50 active:scale-95 transition"
               >
                 {processing ? 'Traitement…' : ctaLabel}
-              </button>
+              </button>)}
             </div>
           )}
         </div>
