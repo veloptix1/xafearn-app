@@ -23,8 +23,16 @@ export async function startMoneyFusion(kind: 'recharge' | 'activation', amount?:
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(body),
+  }).catch((e: any) => {
+    throw new Error('Connexion au serveur impossible : ' + (e?.message || 'réseau'))
   })
-  const j = await res.json().catch(() => ({}))
-  if (!res.ok || !j.url) throw new Error(j.error || 'Paiement MoneyFusion impossible pour le moment.')
+  const text = await res.text()
+  let j: any = {}
+  try { j = JSON.parse(text) } catch { j = {} }
+  if (!res.ok || !j.url) {
+    // Message précis : code HTTP + début de la réponse (aucun secret)
+    const detail = j.error || (text ? text.slice(0, 200) : 'réponse vide')
+    throw new Error(`MoneyFusion (HTTP ${res.status}) : ${detail}`)
+  }
   return j.url as string
 }
