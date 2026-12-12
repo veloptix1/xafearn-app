@@ -1,5 +1,6 @@
 'use client'
 
+import MoneyFusionCheckout from '@/components/MoneyFusionCheckout'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -158,6 +159,8 @@ export default function MarketPage() {
 
   const closeDetail = () => { setOpenId(null); setDetail(null); setBuying(false) }
 
+  const [mfNeed, setMfNeed] = useState(0)
+
   // ─── Achat ───
   const buy = async () => {
     if (!detail || busy) return
@@ -166,7 +169,7 @@ export default function MarketPage() {
     const { data, error } = await supabase.rpc('buy_listing', { p_id: detail.listing.id, p_affiliate: aff })
     setBusy(false)
     if (error || !data?.success) {
-      if (data?.code === 'insufficient_funds') flash('Solde insuffisant. Recharge ton compte puis réessaie.', 'err')
+      if (data?.code === 'insufficient_funds') { setMfNeed(Number((detail.listing as any).price_fcfa ?? (detail.listing as any).price ?? 0)); flash('Solde insuffisant. Recharge avec MoneyFusion puis réessaie.', 'err') }
       else flash(data?.error || error?.message || 'Achat impossible.', 'err')
       return
     }
@@ -637,6 +640,7 @@ export default function MarketPage() {
                   <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
                     <p className="text-sm text-slate-700">Le montant sera bloqué jusqu&apos;à ce que tu confirmes la réception (ou {settings.escrow_hours} h maximum).</p>
                     <button onClick={buy} disabled={busy} className="w-full py-3 bg-emerald-500 text-white font-black rounded-xl disabled:opacity-50">{busy ? 'Paiement…' : `Payer ${fmt(detail.listing.price_fcfa)} F`}</button>
+                    {mfNeed > 0 && <MoneyFusionCheckout kind="recharge" amount={mfNeed} label={`Recharger ${mfNeed.toLocaleString('fr-FR')} F avec MoneyFusion`} />}
                     <button onClick={() => setBuying(false)} className="w-full py-2.5 text-slate-600 font-bold text-sm">Annuler</button>
                   </div>
                 )

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { moneyFusionEnabled, startMoneyFusion } from '@/lib/moneyfusion'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
+import MoneyFusionCheckout from '@/components/MoneyFusionCheckout'
 import { useOnReturn } from '@/lib/useOnReturn'
 import { DEFAULT_PAYMENT_SETTINGS, loadPaymentSettings, openExternal, rechargeFor, startLeekPay, type PaymentMethod, type PaymentSettings } from '@/lib/payments'
 
@@ -293,9 +294,10 @@ export default function CreerAnnoncePage() {
 
             <div className="flex gap-2">
               <button onClick={() => setShowPaymentModal(false)} disabled={paying} className="flex-1 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl">Fermer</button>
-              <button onClick={processPayment} disabled={paying || (paymentMethod === 'balance' && (profile?.balance || 0) < budget)} className="flex-1 py-3.5 bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 shadow-md">
+              {!mfOn && (<button onClick={processPayment} disabled={paying || (paymentMethod === 'balance' && (profile?.balance || 0) < budget)} className="flex-1 py-3.5 bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 shadow-md">
                 {paying ? 'Traitement…' : paymentMethod === 'balance' ? 'Confirmer' : 'Payer'}
-              </button>
+              </button>)}
+              {mfOn && <MoneyFusionCheckout kind="recharge" amount={rechargeFor(budget, profile?.balance || 0)} label={`Payer ${rechargeFor(budget, profile?.balance || 0).toLocaleString('fr-FR')} F avec MoneyFusion`} />}
             </div>
           </div>
         </div>

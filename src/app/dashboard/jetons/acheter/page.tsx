@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { moneyFusionEnabled, startMoneyFusion } from '@/lib/moneyfusion'
 import PageHeader from '@/components/PageHeader'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker'
+import MoneyFusionCheckout from '@/components/MoneyFusionCheckout'
 import { useOnReturn } from '@/lib/useOnReturn'
 import { DEFAULT_COIN_RATES, loadCoinRates } from '@/lib/coins'
 import {
@@ -211,14 +212,16 @@ export default function BuyCoinsPage() {
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <h2 className="font-bold text-slate-900 mb-3 text-sm">Moyen de paiement</h2>
-          <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />
+          {!mfOn && <PaymentMethodPicker amount={finalAmount} balance={balance} settings={settings} value={method} onChange={setMethod} />}
         </div>
 
         {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 leading-relaxed">{info}</div>}
 
-        <button onClick={handlePay} disabled={ctaDisabled} className="w-full py-4 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50 active:scale-95 transition shadow-md">
+        {!mfOn && (<button onClick={handlePay} disabled={ctaDisabled} className="w-full py-4 bg-slate-900 text-white font-bold rounded-xl disabled:opacity-50 active:scale-95 transition shadow-md">
           {isProcessing ? 'Traitement…' : ctaLabel}
-        </button>
+        </button>)}
+
+        {mfOn && <MoneyFusionCheckout kind="recharge" amount={rechargeFor(finalAmount, balance)} label={`Payer ${rechargeFor(finalAmount, balance).toLocaleString('fr-FR')} F avec MoneyFusion`} />}
 
         {!isValidAmount && finalAmount > 0 && <p className="text-xs text-red-500 text-center font-bold">Le minimum est de {MIN_FCFA} FCFA.</p>}
       </div>
