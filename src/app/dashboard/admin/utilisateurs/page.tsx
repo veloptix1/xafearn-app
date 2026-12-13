@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import AdminUserExtras from '@/components/AdminUserExtras'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -313,7 +314,8 @@ export default function AdminUsersPage() {
 
                   {/* Actions rapides */}
                   <div className="grid grid-cols-2 gap-2 pt-4">
-                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700 mb-2">
+                    <AdminUserExtras userId={selectedUser.id} />
+<label className="flex items-center gap-2 text-xs font-bold text-slate-700 mb-2">
                       <input type="checkbox" checked={commisUser} onChange={(e) => setCommisUser(e.target.checked)} />
                       Distribuer les commissions aux parrains
                     </label>
