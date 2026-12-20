@@ -286,7 +286,7 @@ export default function CreerAnnoncePage() {
             <p className="text-sm text-slate-500 mb-5">Montant : <strong className="text-slate-900">{budget.toLocaleString('fr-FR')} FCFA</strong></p>
 
             <div className="mb-5">
-              {!mfOn && <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />}
+              <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />}
             </div>
 
             {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 mb-4 leading-relaxed">{info}</div>}
@@ -294,10 +294,10 @@ export default function CreerAnnoncePage() {
 
             <div className="flex gap-2">
               <button onClick={() => setShowPaymentModal(false)} disabled={paying} className="flex-1 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl">Fermer</button>
-              {!mfOn && (<button onClick={processPayment} disabled={paying || (paymentMethod === 'balance' && (profile?.balance || 0) < budget)} className="flex-1 py-3.5 bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 shadow-md">
+              {(!mfOn || paymentMethod === 'balance') && (<button onClick={processPayment} disabled={paying || (paymentMethod === 'balance' && (profile?.balance || 0) < budget)} className="flex-1 py-3.5 bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 shadow-md">
                 {paying ? 'Traitement…' : paymentMethod === 'balance' ? 'Confirmer' : 'Payer'}
               </button>)}
-              {mfOn && <MoneyFusionCheckout kind="recharge" amount={rechargeFor(budget, profile?.balance || 0)} label={`Payer ${rechargeFor(budget, profile?.balance || 0).toLocaleString('fr-FR')} F avec MoneyFusion`} />}
+              {mfOn && paymentMethod !== 'balance' && <MoneyFusionCheckout kind="recharge" amount={rechargeFor(budget, profile?.balance || 0)} label={`Payer ${rechargeFor(budget, profile?.balance || 0).toLocaleString('fr-FR')} F avec MoneyFusion`} />}
             </div>
           </div>
         </div>
