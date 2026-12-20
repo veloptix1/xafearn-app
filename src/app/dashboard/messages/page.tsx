@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { uploadVideoToCloudinary } from '@/lib/cloudinary'
 
 const EMOJIS = ['❤️', '👍', '😂', '😮', '😢', '🙏']
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -36,7 +37,7 @@ type Message = {
   sender_id: string
   content: string | null
   created_at: string
-  message_type?: 'text' | 'image' | 'audio'
+  message_type?: 'text' | 'image' | 'audio' | 'video'
   media_url?: string | null
   reply_to_id?: string | null
   reactions?: Record<string, string[]> | null
@@ -326,7 +327,17 @@ export default function MessagesPage() {
     return supabase.storage.from('campaign-images').getPublicUrl(fileName).data.publicUrl
   }
 
-  const sendMedia = async (type: 'image' | 'audio', url: string, label: string) => {
+  const uploadVideo = async (file: File) => {
+    if (file.size > 100 * 1024 * 1024) { setError('Vidéo trop lourde (100 Mo maximum).'); return }
+    try {
+      const url = await uploadVideoToCloudinary(file, 'xafearn/messages')
+      await sendMedia('video', url, 'Vidéo')
+    } catch (err: any) {
+      setError(err?.message || 'Envoi de la vidéo impossible')
+    }
+  }
+
+  const sendMedia = async (type: 'image' | 'audio' | 'video', url: string, label: string) => {
     if (!profile || !activeConv) return
     const { data: inserted, error: err } = await supabase
       .from('messages')
@@ -595,6 +606,8 @@ export default function MessagesPage() {
                   {m.message_type === 'image' && m.media_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.media_url} alt="Image envoyée" loading="lazy" className="rounded-lg max-h-64 max-w-full" />
+                  ) : m.message_type === 'video' && m.media_url ? (
+                    <video controls playsInline preload="metadata" src={m.media_url} className="rounded-xl max-h-72 w-full bg-black" />
                   ) : m.message_type === 'audio' && m.media_url ? (
                     <audio controls preload="none" src={m.media_url} className="max-w-full mt-1" style={{ height: 40 }} />
                   ) : (
@@ -638,7 +651,13 @@ export default function MessagesPage() {
         )}
 
         <form onSubmit={sendMessage} className="bg-white border-t px-3 pt-3 flex items-center gap-2 shrink-0" style={bottomInset}>
-          <input type="file" ref={fileInputRef} accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageUpload} className="hidden" />
+          <input type="file" ref={fileInputRef} accept="image/jpeg,image/png,image/webp,image/gif,video/*" className="hidden" onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              if (f.type.startsWith('video/')) void uploadVideo(f)
+              else handleImageUpload({ target: { files: [f], value: '' } } as any)
+            }} />
             <input type="file" ref={audioPickRef} accept="audio/*" className="hidden" onChange={async (e) => {
               const f = e.target.files?.[0]
               e.target.value = ''
