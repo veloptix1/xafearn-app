@@ -286,7 +286,7 @@ export default function CreerAnnoncePage() {
             <p className="text-sm text-slate-500 mb-5">Montant : <strong className="text-slate-900">{budget.toLocaleString('fr-FR')} FCFA</strong></p>
 
             <div className="mb-5">
-              <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />}
+              <PaymentMethodPicker amount={budget} balance={profile?.balance || 0} settings={settings} value={paymentMethod} onChange={setPaymentMethod} />
             </div>
 
             {info && <div className="bg-sky-50 border border-sky-200 text-sky-800 text-xs rounded-2xl p-4 mb-4 leading-relaxed">{info}</div>}
