@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { unregisterPush } from '@/lib/push'
+import MonetisationEntry from '@/components/MonetisationEntry'
 
 export default function ProfilePage() {
   const supabase = createClient()
@@ -143,6 +144,7 @@ export default function ProfilePage() {
         )}
 
         {/* MENU DES OPTIONS */}
+        <MonetisationEntry />
         <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden mb-5">
           {menuItems.map((item, index) => (
             <Link 
