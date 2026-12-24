@@ -80,8 +80,8 @@ export default function MonetisationPage() {
         })}
 
         {d.status !== 'approved' && d.status !== 'pending' && (
-          <button onClick={request} disabled={!allOk} className="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-black shadow-lg disabled:opacity-40">
-            {allOk ? 'Demander la monétisation' : 'Remplis toutes les règles pour demander'}
+          <button onClick={request} disabled={!allOk && !d.is_admin} className="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-black shadow-lg disabled:opacity-40">
+            {allOk || d.is_admin ? 'Demander la monétisation' : 'Remplis toutes les règles pour demander'}
           </button>
         )}
         {msg && <p className="text-center text-xs font-bold text-slate-600">{msg}</p>}
