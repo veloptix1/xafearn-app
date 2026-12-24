@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PublicProfileView } from '@/components/PublicProfileView'
@@ -156,6 +156,17 @@ export default function ReseauPage() {
       setHasMore(false)
     }
   }
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !hasMore || posts.length === 0) return
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting && !loadingMore && hasMore) void loadMore()
+    }, { rootMargin: '300px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, loadingMore, posts.length])
 
   const loadMore = async () => {
     if (loadingMore || !hasMore) return
@@ -451,8 +462,19 @@ export default function ReseauPage() {
             <div className="w-20 h-20 bg-gradient-to-br from-sky-100 to-purple-100 rounded-full flex items-center justify-center mb-4">
               <svg className="w-10 h-10 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
             </div>
-            <h3 className="font-black text-lg mb-1 text-slate-800">Aucun post à afficher</h3>
-            <p className="text-slate-500 text-sm">{activeTab === 'abonnements' ? "Abonne-toi à des créateurs." : "Sois le premier à publier !"}</p>
+            <h3 className="font-black text-lg mb-1 text-slate-800">
+              {activeTab === 'abonnements' ? 'Tu ne suis encore personne' : activeTab === 'recents' ? 'Aucune publication récente' : 'Pas encore de publication à découvrir'}
+            </h3>
+            <p className="text-slate-500 text-sm max-w-xs">
+              {activeTab === 'abonnements'
+                ? 'Suis des créateurs depuis le fil « Pour toi » : leurs publications apparaîtront ici.'
+                : activeTab === 'recents'
+                ? 'Les publications les plus récentes apparaîtront ici dès qu’elles seront partagées.'
+                : 'Partage ta première publication : elle peut être vue par toute la communauté.'}
+            </p>
+            {activeTab === 'abonnements' && (
+              <button onClick={() => setActiveTab('pour-toi')} className="mt-4 px-5 py-2.5 bg-gradient-to-r from-sky-400 to-blue-600 text-white text-sm font-bold rounded-full">Découvrir des créateurs</button>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -557,7 +579,7 @@ export default function ReseauPage() {
         )}
 
         {hasMore && posts.length > 0 && (
-          <div className="flex justify-center py-6">
+          <div ref={sentinelRef} className="flex justify-center py-6">
             <button onClick={loadMore} disabled={loadingMore} className="px-6 py-2.5 bg-white border border-slate-200 text-slate-600 text-sm font-bold rounded-full active:bg-slate-50 shadow-sm transition disabled:opacity-50">
               {loadingMore ? 'Chargement...' : 'Charger plus'}
             </button>
