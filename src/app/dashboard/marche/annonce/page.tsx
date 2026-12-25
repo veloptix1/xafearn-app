@@ -19,7 +19,9 @@ export default function MarcheAnnonce() {
   const [code, setCode] = useState('')
 
   useEffect(() => {
-    const lid = window.location.hash.replace('#', '').trim()
+    // Accepte #ID et les anciens liens de partage #p=ID
+    const raw = window.location.hash.replace('#', '').trim()
+    const lid = raw.startsWith('p=') ? raw.slice(2).split('&')[0] : raw
     setId(lid)
     const ref = new URLSearchParams(window.location.search).get('ref')
     ;(async () => {
