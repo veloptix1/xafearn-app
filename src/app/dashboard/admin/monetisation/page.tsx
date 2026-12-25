@@ -17,6 +17,17 @@ export default function AdminMonetisationPage() {
   const [conds, setConds] = useState<Cond[]>([])
   const [newCond, setNewCond] = useState('')
   const [newRule, setNewRule] = useState<Record<string, string>>({})
+  const [newAuto, setNewAuto] = useState<Record<string, string>>({})
+  const AUTO_OPTIONS: { v: string; label: string }[] = [
+    { v: '', label: 'Validée par un admin' },
+    { v: 'phone_set', label: 'Téléphone renseigné (auto)' },
+    { v: 'name_set', label: 'Nom renseigné (auto)' },
+    { v: 'not_banned', label: 'Compte non suspendu (auto)' },
+    { v: 'invites_min', label: 'Nombre d’invités (auto)' },
+    { v: 'invitees_phone', label: 'Invités avec téléphone confirmé (auto)' },
+    { v: 'invitees_logged', label: 'Invités connectés (auto)' },
+    { v: 'posts_28d', label: 'Publications sur 28 jours (auto)' },
+  ]
   const [search, setSearch] = useState('')
   const [found, setFound] = useState<any[]>([])
   const [user, setUser] = useState<any>(null)
@@ -59,7 +70,8 @@ export default function AdminMonetisationPage() {
   const addRule = async (c: Cond) => {
     const text = newRule[c.id]?.trim()
     if (!text) return
-    const { data, error } = await supabase.rpc('admin_monet_rule_save', { p: { condition_id: c.id, text, position: c.rules.length + 1, active: true } })
+    const auto = newAuto[c.id] || null
+    const { data, error } = await supabase.rpc('admin_monet_rule_save', { p: { condition_id: c.id, text, position: c.rules.length + 1, active: true, auto_key: auto, target: auto === 'posts_28d' ? 12 : null } })
     if (error || !data?.success) return show('Erreur : ' + (error?.message || data?.error))
     setNewRule({ ...newRule, [c.id]: '' }); await load()
   }
@@ -126,6 +138,9 @@ export default function AdminMonetisationPage() {
               ))}
               <div className="flex gap-2">
                 <input value={newRule[c.id] || ''} onChange={(e) => setNewRule({ ...newRule, [c.id]: e.target.value })} placeholder="Nouvelle règle" className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs" />
+                <select value={newAuto[c.id] || ''} onChange={(e) => setNewAuto({ ...newAuto, [c.id]: e.target.value })} className="w-28 p-2 bg-slate-50 border border-slate-200 rounded-xl text-[10px]">
+                  {AUTO_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                </select>
                 <button onClick={() => addRule(c)} className="px-3 rounded-xl bg-slate-900 text-white text-xs font-bold">Ajouter</button>
               </div>
             </div>
