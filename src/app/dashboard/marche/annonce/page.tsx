@@ -16,6 +16,7 @@ export default function MarcheAnnonce() {
   const [d, setD] = useState<any>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [code, setCode] = useState('')
 
   useEffect(() => {
     const lid = window.location.hash.replace('#', '').trim()
@@ -32,8 +33,17 @@ export default function MarcheAnnonce() {
 
   const buy = async () => {
     setBusy(true); setMsg(null)
-    const { data: aff } = await supabase.rpc('market_attribution', { p_listing: id })
-    const { data, error } = await supabase.rpc('buy_listing', { p_id: id, p_affiliate: aff || null })
+    // Code saisi : prioritaire. Sinon, le dernier lien suivi dans les 30 jours.
+    let aff: string | null = null
+    if (code.trim()) {
+      const { data: r, error: e } = await supabase.rpc('market_resolve_code', { p_listing: id, p_code: code.trim() })
+      if (e || !r?.success) { setBusy(false); return setMsg(r?.error || e?.message || 'Code invalide') }
+      aff = r.affiliate_id
+    } else {
+      const { data: a } = await supabase.rpc('market_attribution', { p_listing: id })
+      aff = a || null
+    }
+    const { data, error } = await supabase.rpc('buy_listing', { p_id: id, p_affiliate: aff })
     setBusy(false)
     if (error || !data?.success) return setMsg(data?.error || error?.message || 'Achat impossible')
     setMsg('Achat confirmé. Le montant est en séquestre jusqu’à la livraison.')
@@ -50,6 +60,11 @@ export default function MarcheAnnonce() {
             <h2 className="font-black text-xl">{listing.title}</h2>
             <p className="text-sm text-slate-600 leading-relaxed">{listing.description}</p>
             <p className="text-2xl font-black">{fmt(listing.price_fcfa)}</p>
+          </section>
+          <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2">
+            <p className="font-black text-sm">Code du parrain (facultatif)</p>
+            <input value={code} onChange={(e) => setCode(e.toUpperCase())} placeholder="Ex. A5E2AE" maxLength={12} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-widest font-black" />
+            <p className="text-[11px] text-slate-500">Si quelqu'un t'a recommandé cette annonce, saisis son code.</p>
           </section>
           <button onClick={buy} disabled={busy} className="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-black shadow-lg shadow-sky-500/30 active:scale-[0.98] transition disabled:opacity-50">
             {busy ? 'Achat en cours…' : 'Acheter'}
