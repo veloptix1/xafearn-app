@@ -63,7 +63,7 @@ export default function MarcheAnnonce() {
           </section>
           <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2">
             <p className="font-black text-sm">Code du parrain (facultatif)</p>
-            <input value={code} onChange={(e) => setCode(e.toUpperCase())} placeholder="Ex. A5E2AE" maxLength={12} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-widest font-black" />
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ex. A5E2AE" maxLength={12} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-widest font-black" />
             <p className="text-[11px] text-slate-500">Si quelqu'un t'a recommandé cette annonce, saisis son code.</p>
           </section>
           <button onClick={buy} disabled={busy} className="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-black shadow-lg shadow-sky-500/30 active:scale-[0.98] transition disabled:opacity-50">
