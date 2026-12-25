@@ -22,7 +22,7 @@ export default function BottomNav() {
 
   // Sections entières où la nav est cachée (ex: messagerie plein écran)
   // Le studio de monétisation a sa propre barre d'onglets : on cache la nav globale
-  const hiddenPrefixes = ['/dashboard/messages', '/series', '/fil', '/dashboard/monetisation-studio']
+  const hiddenPrefixes = ['/dashboard/messages', '/series', '/fil', '/dashboard/monetisation-studio', '/dashboard/marche']
 
   // Si on est sur une page qui cache la nav, on retourne null
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname
