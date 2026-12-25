@@ -13,7 +13,7 @@ export default function MonetisationEntry() {
   }, [supabase])
   if (!show) return null
   return (
-    <Link href="/dashboard/studio/monetisation" className="mb-5 flex items-center justify-between rounded-3xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50 p-4 active:scale-[0.99] transition">
+    <Link href="/dashboard/monetisation-studio" className="mb-5 flex items-center justify-between rounded-3xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50 p-4 active:scale-[0.99] transition">
       <span>
         <span className="block font-black text-slate-900">Monétisation</span>
         <span className="block text-xs text-slate-600">Découvre comment monétiser ton contenu</span>
