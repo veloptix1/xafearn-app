@@ -156,6 +156,11 @@ export default function AdminOverviewPage() {
           <p className="font-black text-slate-900 text-sm">Monétisation</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Conditions et décisions</p>
         </Link>
+        <Link href="/dashboard/admin/revenus-monetisation" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm active:bg-slate-50 transition">
+          <div className="w-10 h-10 bg-amber-500 rounded-xl mb-3 flex items-center justify-center text-white text-lg shadow-md">!</div>
+          <p className="font-black text-slate-900 text-sm">Revenus monétisation</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Bonus, plafonds, paiements</p>
+        </Link>
         <Link href="/dashboard/admin/canaux" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm active:bg-slate-50 transition">
           <div className="w-10 h-10 bg-amber-500 rounded-xl mb-3 flex items-center justify-center text-white text-lg shadow-md">$</div>
           <p className="font-black text-slate-900 text-sm">Canaux de paiement</p>

@@ -56,6 +56,11 @@ export default function MonetisationPage() {
           <p className="text-sm text-sky-50 mt-2">Personnes invitées : <b>{d.invites_total}</b> sur {d.monetize_min_invites} requises</p>
         </section>
 
+        {d.status === 'approved' && (
+          <Link href="/dashboard/studio/revenus" className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <span className="font-black text-sm">Mes revenus</span><span className="text-emerald-700 font-black">›</span>
+          </Link>
+        )}
         {(d.conditions as Cond[]).map((c, i) => {
           const done = c.rules.filter((r) => r.ok).length
           return (
