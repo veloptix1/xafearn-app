@@ -31,8 +31,14 @@ export default function AdminMonetisationPage() {
   const [search, setSearch] = useState('')
   const [found, setFound] = useState<any[]>([])
   const [user, setUser] = useState<any>(null)
+  const [pending, setPending] = useState<any[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const show = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 3000) }
+
+  const loadPending = useCallback(async () => {
+    const { data } = await supabase.rpc('admin_monet_pending')
+    setPending(Array.isArray(data) ? data : [])
+  }, [supabase])
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc('admin_monet_list')
@@ -49,9 +55,16 @@ export default function AdminMonetisationPage() {
       const { data: prof } = await supabase.from('profiles').select('role, is_admin').eq('id', session.user.id).single()
       if (!(prof?.role === 'admin' || prof?.is_admin)) return router.replace('/dashboard')
       await load()
+      await loadPending()
       setLoading(false)
     })()
-  }, [supabase, router, load])
+  }, [supabase, router, load, loadPending])
+
+  const decidePending = async (userId: string, status: 'approved' | 'rejected') => {
+    const { data, error } = await supabase.rpc('admin_monet_decide', { p_user: userId, p_status: status, p_note: null })
+    show(error || !data?.success ? 'Erreur : ' + (error?.message || data?.error) : (status === 'approved' ? 'Monétisation acceptée' : 'Demande refusée'))
+    await loadPending()
+  }
 
   const saveSettings = async () => {
     const { data, error } = await supabase.rpc('admin_monet_settings_save', { p: config })
@@ -110,6 +123,24 @@ export default function AdminMonetisationPage() {
         <h1 className="font-bold flex-1">Monétisation</h1>
       </header>
       <div className="p-4 max-w-md mx-auto space-y-4">
+        <section className="space-y-2">
+          <p className="font-black text-sm">Demandes en attente ({pending.length})</p>
+          {pending.length === 0 && <p className="text-sm text-slate-500">Aucune demande en attente.</p>}
+          {pending.map((r) => (
+            <div key={r.user_id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-black text-sm truncate">{r.nom}</p>
+                <span className="text-[11px] text-slate-500">{r.invites} invité(s)</span>
+              </div>
+              <p className="text-[11px] text-slate-500">{r.telephone || 'sans téléphone'}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => decidePending(r.user_id, 'approved')} className="py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Accepter</button>
+                <button onClick={() => decidePending(r.user_id, 'rejected')} className="py-2 rounded-xl bg-rose-500 text-white text-xs font-black">Refuser</button>
+              </div>
+            </div>
+          ))}
+        </section>
+
         <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
           <p className="font-black text-sm">Réglages</p>
           <label className="block text-xs text-slate-600">Bouton visible à partir de (invités)
